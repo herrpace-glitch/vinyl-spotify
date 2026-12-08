@@ -1,0 +1,42 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+vi.mock('../src/spotify/http', () => ({ spotifyFetch: vi.fn() }));
+
+import { spotifyFetch } from '../src/spotify/http';
+import { getAlbumTracks, getPlaybackState, playUris, SpotifyError } from '../src/spotify/api';
+
+const sf = vi.mocked(spotifyFetch);
+const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
+const track = (i: number) => ({ uri: `spotify:track:${i}`, name: `T${i}`, duration_ms: 1000, disc_number: 1, track_number: i });
+
+describe('spotify api', () => {
+  beforeEach(() => sf.mockReset());
+
+  it('lädt Album-Titel über mehrere Seiten', async () => {
+    sf.mockResolvedValueOnce(json({ items: Array.from({ length: 50 }, (_, i) => track(i)), next: 'https://api.spotify.com/v1/albums/X/tracks?offset=50&limit=50' }))
+      .mockResolvedValueOnce(json({ items: Array.from({ length: 12 }, (_, i) => track(50 + i)), next: null }));
+    const tracks = await getAlbumTracks('X');
+    expect(tracks).toHaveLength(62);
+    expect(tracks[61].uri).toBe('spotify:track:61');
+    expect(sf.mock.calls[1][0]).toBe('albums/X/tracks?offset=50&limit=50');
+  });
+
+  it('getPlaybackState bei 204 → null', async () => {
+    sf.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    expect(await getPlaybackState()).toBeNull();
+  });
+
+  it('playUris sendet die URIs an das Gerät', async () => {
+    sf.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await playUris(['spotify:track:1', 'spotify:track:2'], 'DEV');
+    expect(sf.mock.calls[0][0]).toBe('me/player/play?device_id=DEV');
+    expect(JSON.parse(String(sf.mock.calls[0][1]!.body))).toEqual({ uris: ['spotify:track:1', 'spotify:track:2'] });
+  });
+
+  it('wirft SpotifyError mit reason NO_ACTIVE_DEVICE', async () => {
+    sf.mockResolvedValueOnce(json({ error: { status: 404, message: 'Player command failed', reason: 'NO_ACTIVE_DEVICE' } }, 404));
+    const err = await playUris(['x'], 'DEV').catch((e) => e);
+    expect(err).toBeInstanceOf(SpotifyError);
+    expect(err.reason).toBe('NO_ACTIVE_DEVICE');
+  });
+});

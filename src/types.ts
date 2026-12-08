@@ -1,0 +1,49 @@
+export interface SpotifyAlbum {
+  id: string;
+  name: string;
+  artists: string[];
+  imageUrl: string | null;
+  totalTracks: number;
+  year: string;
+}
+
+export interface SpotifyTrack {
+  uri: string;
+  name: string;
+  durationMs: number;
+  discNumber: number;
+  trackNumber: number;
+}
+
+export interface Device {
+  id: string;
+  name: string;
+  type: string;
+  isActive: boolean;
+}
+
+export interface PlaybackState {
+  isPlaying: boolean;
+  itemUri: string | null;
+  progressMs: number;
+  deviceId: string | null;
+}
+
+export interface DiscogsTrack {
+  position: string;
+  title: string;
+  durationSec: number | null;
+}
+
+export interface Side {
+  label: string;
+  tracks: SpotifyTrack[];
+  durationMs: number;
+}
+
+export interface VinylRecord {
+  sides: Side[];
+  source: 'discogs' | 'duration';
+  /** Anzahl der Seiten laut Discogs (auch wenn nach Spielzeit geteilt wurde), sonst null. */
+  discogsSideCount: number | null;
+}
