@@ -114,3 +114,13 @@ describe('buildRecord', () => {
     expect(r.source).toBe('duration');
   });
 });
+
+import { displayTitle } from '../src/app';
+describe('displayTitle', () => {
+  it.each([
+    ['Come Together - Remastered 2009', 'Come Together'],
+    ['Something - 2019 Mix', 'Something - 2019 Mix'],
+    ['Song (2011 Remaster)', 'Song'],
+    ['Song - Mono', 'Song'],
+  ])('%s → %s', (a, b) => expect(displayTitle(a)).toBe(b));
+});

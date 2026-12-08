@@ -1,0 +1,320 @@
+import { REDIRECT_URI } from './config';
+import { startLogin, handleRedirect, isLoggedIn, logout } from './spotify/auth';
+import * as spotify from './spotify/api';
+import { findVinylTracklist, getDiscogsToken, setDiscogsToken } from './discogs/api';
+import { buildRecord } from './record/buildRecord';
+import { SidePlayer, type PlayerSnapshot } from './player/sidePlayer';
+import type { SpotifyAlbum, SpotifyTrack, DiscogsTrack, VinylRecord, Device } from './types';
+
+// ---------- kleine DOM-Hilfe ----------
+type Child = Node | string | null | undefined | false;
+function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2), v as EventListener);
+    else if (k === 'className') node.className = String(v);
+    else if (v === true) node.setAttribute(k, '');
+    else if (v !== false && v != null) node.setAttribute(k, String(v));
+  }
+  for (const c of children) if (c) node.append(c);
+  return node;
+}
+/** Anzeige ohne Zusätze wie "- Remastered 2009". */
+export const displayTitle = (name: string) =>
+  name.replace(/\s+-\s+(?:\d{4}\s+)?(?:remaster(?:ed)?|mono|stereo)\b.*$/i, '').replace(/\s*\((?:\d{4}\s+)?remaster(?:ed)?[^)]*\)/i, '') || name;
+const fmt = (ms: number) => {
+  const s = Math.round(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+function show(...children: Child[]) {
+  root.replaceChildren(...(children.filter(Boolean) as (Node | string)[]));
+  window.scrollTo(0, 0);
+}
+
+// ---------- Zustand ----------
+interface Loaded {
+  album: SpotifyAlbum;
+  tracks: SpotifyTrack[];
+  discogs: DiscogsTrack[] | null;
+  discogsUrl: string | null;
+  discogsNote: string | null;
+  mode: 'vinyl' | 'halves';
+  record: VinylRecord;
+}
+
+let root: HTMLElement;
+let loaded: Loaded | null = null;
+let devices: Device[] = [];
+let deviceId = '';
+const player = new SidePlayer(spotify);
+let unsubscribe: (() => void) | null = null;
+
+export async function startApp(el: HTMLElement) {
+  root = el;
+  try {
+    if (await handleRedirect(new URL(location.href))) history.replaceState(null, '', REDIRECT_URI);
+  } catch (e) {
+    return renderLogin(String((e as Error).message ?? e));
+  }
+  if (!isLoggedIn()) return renderLogin();
+  renderSearch();
+}
+
+// ---------- Ansichten ----------
+function renderLogin(error?: string) {
+  show(
+    h('h1', {}, 'Vinyl-Seiten'),
+    h('p', {}, 'Ein Album, eine Seite, dann umdrehen. Gespielt wird über deine Spotify-App.'),
+    error ? h('p', { className: 'error' }, error) : null,
+    h('button', { className: 'primary', onclick: () => startLogin() }, 'Mit Spotify anmelden'),
+  );
+}
+
+function header(back?: () => void) {
+  return h('div', { className: 'top' },
+    h('h1', {}, 'Vinyl-Seiten'),
+    back ? h('button', { className: 'link', onclick: back }, 'Andere Platte') : null,
+  );
+}
+
+function settings() {
+  const input = h('input', { type: 'text', value: getDiscogsToken() ?? '', placeholder: 'Discogs-Schlüssel', autocomplete: 'off' }) as HTMLInputElement;
+  return h('details', {},
+    h('summary', {}, 'Einstellungen'),
+    h('div', { className: 'field' },
+      h('label', {}, 'Discogs-Schlüssel (für die echte Seitenaufteilung)'),
+      h('div', { className: 'row' },
+        input,
+        h('button', { className: 'ghost', onclick: () => { setDiscogsToken(input.value || null); input.blur(); } }, 'Speichern'),
+      ),
+      h('p', { className: 'quiet' },
+        'Erstellen unter ', h('a', { href: 'https://www.discogs.com/settings/developers', target: '_blank', rel: 'noopener' }, 'discogs.com/settings/developers'),
+        ' → „Generate new token“.'),
+    ),
+    h('p', { className: 'quiet' }, 'Tipp: Schalte in Spotify unter Einstellungen „Autoplay“ aus. Die App hält zwar selbst an, aber so bleibt es ganz still.'),
+    h('div', { className: 'row' },
+      h('a', { href: '?diagnose', className: 'link' }, 'Diagnose'),
+      h('button', { className: 'link', onclick: () => { logout(); location.href = REDIRECT_URI; } }, 'Abmelden'),
+    ),
+  );
+}
+
+function renderSearch(message?: string) {
+  player.stop();
+  unsubscribe?.();
+  loaded = null;
+  const results = h('ul', { className: 'results' });
+  const status = h('p', { className: 'quiet' }, message ?? '');
+  const input = h('input', { type: 'search', placeholder: 'Album oder Künstler', enterkeyhint: 'search', 'aria-label': 'Album suchen' }) as HTMLInputElement;
+
+  const form = h('form', {
+    onsubmit: async (e: Event) => {
+      e.preventDefault();
+      const q = input.value.trim();
+      if (!q) return;
+      status.textContent = 'Suche …';
+      results.replaceChildren();
+      try {
+        const albums = await spotify.searchAlbums(q);
+        status.textContent = albums.length ? '' : 'Nichts gefunden. Versuch es mit Künstler und Albumtitel.';
+        for (const a of albums) {
+          results.append(h('li', {}, h('button', { onclick: () => openAlbum(a) },
+            a.imageUrl ? h('img', { src: a.imageUrl, alt: '' }) : h('div', { className: 'noimg' }),
+            h('span', {}, h('strong', {}, a.name), `${a.artists.join(', ')}${a.year ? `, ${a.year}` : ''}`),
+          )));
+        }
+      } catch (err) {
+        status.textContent = (err as Error).message;
+      }
+    },
+  }, input);
+
+  show(header(), form, status, results, settings());
+  input.focus();
+}
+
+async function openAlbum(album: SpotifyAlbum) {
+  show(header(() => renderSearch()), h('p', { className: 'quiet' }, `Lege „${album.name}“ bereit …`));
+  try {
+    const tracks = await spotify.getAlbumTracks(album.id);
+    let discogs: DiscogsTrack[] | null = null;
+    let discogsUrl: string | null = null;
+    let discogsNote: string | null = null;
+    const token = getDiscogsToken();
+    if (!token) {
+      discogsNote = 'Ohne Discogs-Schlüssel wird nach Spielzeit geteilt. Du kannst ihn unten in den Einstellungen eintragen.';
+    } else {
+      try {
+        const found = await findVinylTracklist(album.artists[0] ?? '', album.name, token);
+        if (found) { discogs = found.tracks; discogsUrl = found.url; }
+        else discogsNote = 'Bei Discogs keine Vinyl-Ausgabe gefunden, darum nach Spielzeit geteilt.';
+      } catch (e) {
+        discogsNote = `Discogs nicht erreichbar (${(e as Error).message}), darum nach Spielzeit geteilt.`;
+      }
+    }
+    const record = buildRecord(tracks, discogs, 'vinyl');
+    if (discogs && record.source === 'duration') discogsNote = 'Die Discogs-Titel passten nicht zu Spotify, darum nach Spielzeit geteilt.';
+    loaded = { album, tracks, discogs, discogsUrl, discogsNote, mode: 'vinyl', record };
+    await refreshDevices();
+    renderRecord();
+  } catch (e) {
+    renderSearch((e as Error).message);
+  }
+}
+
+async function refreshDevices() {
+  try {
+    devices = await spotify.getDevices();
+  } catch {
+    devices = [];
+  }
+  if (!devices.some((d) => d.id === deviceId)) {
+    deviceId = (devices.find((d) => d.isActive) ?? devices[0])?.id ?? '';
+  }
+}
+
+function sideList(record: VinylRecord, nowSide?: number, nowUri?: string | null) {
+  return h('ul', { className: 'sides' }, ...record.sides.map((s, i) =>
+    h('li', {},
+      h('span', { className: 'letter', 'aria-label': `Seite ${s.label}` }, s.label),
+      h('div', {},
+        h('ol', {}, ...s.tracks.map((t) =>
+          h('li', { className: i === nowSide && t.uri === nowUri ? 'now' : '' }, h('span', {}, displayTitle(t.name)), h('span', {}, fmt(t.durationMs))))),
+        h('div', { className: 'total' }, fmt(s.durationMs)),
+      ),
+    )));
+}
+
+function renderRecord() {
+  if (!loaded) return;
+  const { album, record, discogsNote, discogsUrl } = loaded;
+  const sourceText = record.source === 'discogs'
+    ? h('p', { className: 'quiet' }, `${record.sides.length} Seiten laut `, discogsUrl ? h('a', { href: discogsUrl, target: '_blank', rel: 'noopener' }, 'Discogs') : 'Discogs', '.')
+    : h('p', { className: 'quiet' }, record.discogsSideCount ? `In zwei Hälften nach Spielzeit geteilt (die Platte hat ${record.discogsSideCount} Seiten).` : (discogsNote ?? 'Nach Spielzeit geteilt.'));
+
+  const modeToggle = (record.discogsSideCount ?? 0) > 2 ? h('div', { className: 'segmented', role: 'group', 'aria-label': 'Aufteilung' },
+    h('button', { className: 'ghost', 'aria-pressed': String(loaded.mode === 'vinyl'), onclick: () => setMode('vinyl') }, `${record.discogsSideCount} Seiten wie die Platte`),
+    h('button', { className: 'ghost', 'aria-pressed': String(loaded.mode === 'halves'), onclick: () => setMode('halves') }, '2 Hälften'),
+  ) : null;
+
+  const select = h('select', { 'aria-label': 'Abspielgerät', onchange: (e: Event) => { deviceId = (e.target as HTMLSelectElement).value; } },
+    ...devices.map((d) => h('option', { value: d.id, selected: d.id === deviceId }, `${d.name}${d.isActive ? ' (aktiv)' : ''}`)));
+
+  const devicesField = h('div', { className: 'field' },
+    h('label', {}, 'Abspielen auf'),
+    devices.length
+      ? h('div', { className: 'row' }, select, h('button', { className: 'ghost', onclick: async () => { await refreshDevices(); renderRecord(); } }, 'Neu laden'))
+      : h('div', {},
+          h('p', {}, 'Kein Spotify-Gerät gefunden. Öffne Spotify auf dem Handy, Rechner oder Lautsprecher.'),
+          h('button', { className: 'ghost', onclick: async () => { await refreshDevices(); renderRecord(); } }, 'Geräte neu laden')),
+  );
+
+  show(
+    header(() => renderSearch()),
+    h('div', { className: 'album-head' },
+      album.imageUrl ? h('img', { src: album.imageUrl, alt: '' }) : h('div', {}),
+      h('div', {}, h('h2', {}, album.name), h('p', { className: 'quiet' }, album.artists.join(', '))),
+    ),
+    sourceText,
+    modeToggle,
+    sideList(record),
+    devicesField,
+    h('button', { className: 'primary', disabled: !deviceId, onclick: () => putOn(0) }, `Seite ${record.sides[0]?.label ?? 'A'} auflegen`),
+    settings(),
+  );
+}
+
+function setMode(mode: 'vinyl' | 'halves') {
+  if (!loaded) return;
+  loaded.mode = mode;
+  loaded.record = buildRecord(loaded.tracks, loaded.discogs, mode);
+  renderRecord();
+}
+
+async function putOn(sideIndex: number) {
+  if (!loaded) return;
+  player.load(loaded.record, deviceId);
+  unsubscribe?.();
+  renderPlaying();
+  unsubscribe = player.onChange(updatePlaying);
+  await player.playSide(sideIndex);
+}
+
+// ---------- Spielt ----------
+let disc: HTMLElement;
+let letter: HTMLElement;
+let sideOf: HTMLElement;
+let nowTitle: HTMLElement;
+let message: HTMLElement;
+let action: HTMLButtonElement;
+let listBox: HTMLElement;
+
+function renderPlaying() {
+  if (!loaded) return;
+  const { album } = loaded;
+  disc = h('div', { className: 'disc' }, h('div', { className: 'label' }, album.imageUrl ? h('img', { src: album.imageUrl, alt: '' }) : null));
+  letter = h('div', { className: 'side-letter', 'aria-live': 'polite' });
+  sideOf = h('div', { className: 'side-of' });
+  nowTitle = h('p', {});
+  message = h('p', { className: 'quiet' });
+  action = h('button', { className: 'primary', onclick: onAction }) as HTMLButtonElement;
+  listBox = h('div', {});
+  show(
+    header(() => renderSearch()),
+    h('div', { className: 'disc-wrap' }, disc),
+    h('div', { className: 'side-head' }, letter, sideOf),
+    nowTitle, message, action, listBox,
+  );
+}
+
+function updatePlaying(s: PlayerSnapshot) {
+  if (!loaded || !disc) return;
+  const { record } = loaded;
+  const side = record.sides[s.sideIndex];
+  letter.textContent = side?.label ?? '';
+  sideOf.textContent = `Seite ${s.sideIndex + 1} von ${record.sides.length}`;
+  const track = side?.tracks.find((t) => t.uri === s.currentUri);
+  nowTitle.textContent = track ? displayTitle(track.name) : '';
+  disc.classList.toggle('spinning', s.status === 'playing');
+  message.className = s.status === 'error' ? 'error' : 'quiet';
+
+  const next = record.sides[s.sideIndex + 1];
+  action.hidden = false;
+  switch (s.status) {
+    case 'idle':
+    case 'playing':
+      message.textContent = s.message ?? '';
+      action.hidden = true;
+      break;
+    case 'paused':
+      message.textContent = s.message ?? 'Pausiert. Weiter geht es in der Spotify-App.';
+      action.hidden = true;
+      break;
+    case 'sideEnded':
+      message.textContent = `Seite ${side.label} ist zu Ende.`;
+      action.textContent = `Umdrehen: Seite ${next?.label ?? ''}`;
+      break;
+    case 'recordEnded':
+      message.textContent = 'Die Platte ist zu Ende.';
+      action.textContent = 'Andere Platte auflegen';
+      break;
+    case 'error':
+      message.textContent = s.message ?? 'Etwas ist schiefgegangen.';
+      action.textContent = `Seite ${side?.label ?? ''} erneut auflegen`;
+      break;
+  }
+  listBox.replaceChildren(sideList(record, s.sideIndex, s.currentUri));
+}
+
+async function onAction() {
+  const s = player.snapshot;
+  if (s.status === 'recordEnded') return renderSearch();
+  if (s.status === 'error') return player.playSide(s.sideIndex);
+  if (s.status === 'sideEnded') {
+    disc.classList.remove('flipping');
+    void disc.offsetWidth; // Animation neu starten
+    disc.classList.add('flipping');
+    await player.flip();
+  }
+}
