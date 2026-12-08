@@ -1,0 +1,127 @@
+import { SPOTIFY_CLIENT_ID, REDIRECT_URI, SPOTIFY_SCOPES } from '../config';
+
+export const TOKENS_KEY = 'vs.spotify.tokens';
+const VERIFIER_KEY = 'vs.spotify.verifier';
+const TOKEN_URL = 'https://accounts.spotify.com/api/token';
+const REFRESH_MARGIN_MS = 60_000;
+
+interface Tokens { access: string; refresh: string; expiresAt: number }
+
+// --- PKCE-Helfer (aus vinyl-groove2 übernommen) ---
+function generateRandomString(length: number): string {
+  const possible = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  const values = crypto.getRandomValues(new Uint8Array(length));
+  return Array.from(values, (x) => possible[x % possible.length]).join('');
+}
+
+function base64url(input: ArrayBuffer): string {
+  return btoa(String.fromCharCode(...new Uint8Array(input)))
+    .replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+}
+
+export async function codeChallenge(verifier: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  return base64url(digest);
+}
+
+// --- Speicher ---
+function loadTokens(): Tokens | null {
+  try {
+    const raw = localStorage.getItem(TOKENS_KEY);
+    return raw ? (JSON.parse(raw) as Tokens) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveFromResponse(data: { access_token: string; expires_in: number; refresh_token?: string }, oldRefresh?: string) {
+  const tokens: Tokens = {
+    access: data.access_token,
+    refresh: data.refresh_token ?? oldRefresh ?? '',
+    expiresAt: Date.now() + data.expires_in * 1000,
+  };
+  localStorage.setItem(TOKENS_KEY, JSON.stringify(tokens));
+  return tokens;
+}
+
+// --- Ablauf ---
+export async function startLogin(): Promise<void> {
+  const verifier = generateRandomString(64);
+  sessionStorage.setItem(VERIFIER_KEY, verifier);
+  const params = new URLSearchParams({
+    response_type: 'code',
+    client_id: SPOTIFY_CLIENT_ID,
+    scope: SPOTIFY_SCOPES,
+    redirect_uri: REDIRECT_URI,
+    code_challenge_method: 'S256',
+    code_challenge: await codeChallenge(verifier),
+  });
+  window.location.assign(`https://accounts.spotify.com/authorize?${params}`);
+}
+
+/** Verarbeitet ?code=… nach der Rückkehr von Spotify. true = angemeldet. */
+export async function handleRedirect(url: URL): Promise<boolean> {
+  const error = url.searchParams.get('error');
+  if (error) throw new Error(`Spotify-Anmeldung abgelehnt: ${error}`);
+  const code = url.searchParams.get('code');
+  if (!code) return false;
+  const verifier = sessionStorage.getItem(VERIFIER_KEY);
+  if (!verifier) throw new Error('Anmeldung unterbrochen (kein Verifier). Bitte erneut anmelden.');
+
+  const res = await fetch(TOKEN_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: SPOTIFY_CLIENT_ID,
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: REDIRECT_URI,
+      code_verifier: verifier,
+    }).toString(),
+  });
+  if (!res.ok) throw new Error(`Token-Tausch fehlgeschlagen (${res.status}): ${await res.text()}`);
+  saveFromResponse(await res.json());
+  sessionStorage.removeItem(VERIFIER_KEY);
+  return true;
+}
+
+let refreshing: Promise<string | null> | null = null;
+
+/** Erneuert den Zugang. Gleichzeitige Aufrufe teilen sich eine Anfrage. */
+export function forceRefresh(): Promise<string | null> {
+  if (refreshing) return refreshing;
+  refreshing = (async () => {
+    const tokens = loadTokens();
+    if (!tokens?.refresh) return null;
+    const res = await fetch(TOKEN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: SPOTIFY_CLIENT_ID,
+        grant_type: 'refresh_token',
+        refresh_token: tokens.refresh,
+      }).toString(),
+    });
+    if (!res.ok) {
+      if (res.status === 400) logout(); // Refresh-Token ungültig → neu anmelden
+      return null;
+    }
+    return saveFromResponse(await res.json(), tokens.refresh).access;
+  })().finally(() => { refreshing = null; });
+  return refreshing;
+}
+
+export async function getAccessToken(): Promise<string | null> {
+  const tokens = loadTokens();
+  if (!tokens) return null;
+  if (tokens.expiresAt - Date.now() > REFRESH_MARGIN_MS) return tokens.access;
+  return forceRefresh();
+}
+
+export function isLoggedIn(): boolean {
+  return loadTokens() !== null;
+}
+
+export function logout(): void {
+  localStorage.removeItem(TOKENS_KEY);
+}
