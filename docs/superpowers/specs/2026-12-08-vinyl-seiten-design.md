@@ -86,7 +86,7 @@ Irgendwann möchte ich vielleicht ein selbstgebautes Gerät haben, an dem ich ei
 
 ## Entscheidungen, die ich (Claude) getroffen habe
 
-- Eine einzelne Webseite ohne Server, gehostet auf GitHub Pages in einem neuen Repo `vinyl-seiten` (Name vorgeschlagen). Die feste HTTPS-Adresse ist nötig, damit die Spotify-Anmeldung auch vom Handy aus funktioniert.
+- Eine einzelne Webseite ohne Server, gehostet auf GitHub Pages im Repo `vinyl-spotify`. Die feste HTTPS-Adresse ist nötig, damit die Spotify-Anmeldung auch vom Handy aus funktioniert.
 - Discogs-Schlüssel und Spotify-Anmeldung bleiben nur im Browser gespeichert.
 - Schutz gegen Autoplay: Die App beobachtet die Wiedergabe und pausiert selbst. Zusätzlich gibt es den Hinweis, Autoplay in Spotify auszuschalten.
 - Erste Discogs-Wahl: die Vinyl-Ausgabe, die zum „Master“-Eintrag gehört. Ist das die falsche Pressung, kann ich auf die Teilung nach Spielzeit umschalten.

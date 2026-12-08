@@ -58,7 +58,7 @@ describe('handleRedirect', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       jsonResponse({ access_token: 'A', expires_in: 3600, refresh_token: 'R' }),
     );
-    const ok = await handleRedirect(new URL('https://x.test/vinyl-seiten/?code=C123'));
+    const ok = await handleRedirect(new URL('https://x.test/vinyl-spotify/?code=C123'));
     expect(ok).toBe(true);
     const body = String((fetchSpy.mock.calls[0][1] as RequestInit).body);
     expect(body).toContain('code=C123');
@@ -67,6 +67,6 @@ describe('handleRedirect', () => {
   });
 
   it('ignoriert Adressen ohne Code', async () => {
-    expect(await handleRedirect(new URL('https://x.test/vinyl-seiten/'))).toBe(false);
+    expect(await handleRedirect(new URL('https://x.test/vinyl-spotify/'))).toBe(false);
   });
 });

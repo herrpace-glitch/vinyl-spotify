@@ -14,7 +14,7 @@
 
 - Kein Web Playback SDK. Wiedergabe nur über Web API `/me/player/*`.
 - Spotify-Anmeldung: Authorization Code mit PKCE, mit Refresh-Token. Kein Implicit Grant.
-- Redirect URI fest: `https://herrpace-glitch.github.io/vinyl-seiten/` (kommt aus `config.ts`, nie aus `window.location`).
+- Redirect URI fest: `https://herrpace-glitch.github.io/vinyl-spotify/` (kommt aus `config.ts`, nie aus `window.location`).
 - Scopes: `user-read-playback-state user-modify-playback-state`.
 - Spotify-Entwicklermodus (Feb 2026): `GET /search` mit `limit` ≤ 10; keine Batch-Endpunkte (`GET /albums`, `GET /tracks`).
 - Discogs-Token wird vom Nutzer eingegeben und nur in `localStorage` gespeichert, nie im Repo. Header `Authorization: Discogs token=…` und `User-Agent: VinylSeiten/1.0`.
@@ -34,12 +34,12 @@
 ### Task 1: Gerüst, Spotify-Anmeldung und Mini-Test (Gate)
 
 **Files:**
-- Create: `package.json`, `vite.config.ts` (`base: '/vinyl-seiten/'`), `tsconfig.json`, `index.html`, `src/config.ts`, `src/spotify/auth.ts`, `src/spotify/http.ts`, `src/smoketest.ts`, `.github/workflows/pages.yml`, `README.md`
+- Create: `package.json`, `vite.config.ts` (`base: '/vinyl-spotify/'`), `tsconfig.json`, `index.html`, `src/config.ts`, `src/spotify/auth.ts`, `src/spotify/http.ts`, `src/smoketest.ts`, `.github/workflows/pages.yml`, `README.md`
 - Test: `tests/auth.test.ts`, `tests/http.test.ts`
 
 **Interfaces:**
 - Produces:
-  - `config.ts`: `SPOTIFY_CLIENT_ID: string`, `REDIRECT_URI = 'https://herrpace-glitch.github.io/vinyl-seiten/'`
+  - `config.ts`: `SPOTIFY_CLIENT_ID: string`, `REDIRECT_URI = 'https://herrpace-glitch.github.io/vinyl-spotify/'`
   - `auth.ts`: `startLogin(): Promise<void>`, `handleRedirect(url: URL): Promise<boolean>`, `getAccessToken(): Promise<string | null>` (erneuert automatisch 60 s vor Ablauf), `forceRefresh(): Promise<string | null>`, `logout(): void`. Speicher: `localStorage` Key `vs.spotify.tokens` = `{access, refresh, expiresAt}`.
   - `http.ts`: `spotifyFetch(path: string, init?: RequestInit): Promise<Response>`. Setzt Bearer, bei 401 einmal `forceRefresh()` und Wiederholung, bei 429 Warten gemäß `Retry-After` (Sekunden) und einmal wiederholen.
 

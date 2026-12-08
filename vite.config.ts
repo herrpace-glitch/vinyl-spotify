@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  base: '/vinyl-seiten/',
+  base: '/vinyl-spotify/',
   test: { environment: 'jsdom' },
 } as any);
