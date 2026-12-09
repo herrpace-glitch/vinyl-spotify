@@ -1,4 +1,4 @@
-# Vinyl-Seiten
+# Spotify on Vinyl
 
 Spotify-Alben hören wie Vinyl: eine Seite, Stille, umdrehen.
 

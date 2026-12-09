@@ -21,7 +21,7 @@ export async function runSmoketest(root: HTMLElement) {
     write(`${label}: ${res.status} ${body.slice(0, 400)}`, res.ok ? 'ok' : 'err');
   };
 
-  root.replaceChildren(el('h1', {}, 'Vinyl-Seiten · Mini-Test'));
+  root.replaceChildren(el('h1', {}, 'Spotify on Vinyl: Diagnose'));
 
   if (SPOTIFY_CLIENT_ID.length < 20) {
     root.append(el('p', { className: 'err' }, 'In src/config.ts fehlt noch die Spotify Client ID.'));

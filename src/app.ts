@@ -1,4 +1,4 @@
-import { REDIRECT_URI } from './config';
+import { REDIRECT_URI, APP_NAME } from './config';
 import { startLogin, handleRedirect, isLoggedIn, logout } from './spotify/auth';
 import * as spotify from './spotify/api';
 import { findVinylTracklist, getDiscogsToken, setDiscogsToken } from './discogs/api';
@@ -52,6 +52,7 @@ let unsubscribe: (() => void) | null = null;
 
 export async function startApp(el: HTMLElement) {
   root = el;
+  document.title = APP_NAME;
   try {
     if (await handleRedirect(new URL(location.href))) history.replaceState(null, '', REDIRECT_URI);
   } catch (e) {
@@ -64,7 +65,7 @@ export async function startApp(el: HTMLElement) {
 // ---------- Ansichten ----------
 function renderLogin(error?: string) {
   show(
-    h('h1', {}, 'Vinyl-Seiten'),
+    h('h1', {}, APP_NAME),
     h('p', {}, 'Ein Album, eine Seite, dann umdrehen. Gespielt wird über deine Spotify-App.'),
     error ? h('p', { className: 'error' }, error) : null,
     h('button', { className: 'primary', onclick: () => startLogin() }, 'Mit Spotify anmelden'),
@@ -73,7 +74,7 @@ function renderLogin(error?: string) {
 
 function header(back?: () => void) {
   return h('div', { className: 'top' },
-    h('h1', {}, 'Vinyl-Seiten'),
+    h('h1', {}, APP_NAME),
     back ? h('button', { className: 'link', onclick: back }, 'Andere Platte') : null,
   );
 }
@@ -254,6 +255,7 @@ function renderPlaying() {
   if (!loaded) return;
   const { album } = loaded;
   disc = h('div', { className: 'disc' }, h('div', { className: 'label' }, album.imageUrl ? h('img', { src: album.imageUrl, alt: '' }) : null));
+  const albumLine = h('div', { className: 'now-album' }, h('h2', {}, album.name), h('p', { className: 'quiet' }, album.artists.join(', ')));
   letter = h('div', { className: 'side-letter', 'aria-live': 'polite' });
   sideOf = h('div', { className: 'side-of' });
   nowTitle = h('p', {});
@@ -263,6 +265,7 @@ function renderPlaying() {
   show(
     header(() => renderSearch()),
     h('div', { className: 'disc-wrap' }, disc),
+    albumLine,
     h('div', { className: 'side-head' }, letter, sideOf),
     nowTitle, message, action, listBox,
   );
