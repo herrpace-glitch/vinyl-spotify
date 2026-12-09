@@ -24,7 +24,7 @@ body {
 main { max-width: 34rem; margin: 0 auto; padding: 1.25rem 1.25rem 4rem; }
 
 h1, h2 { font-family: var(--display); font-weight: 800; line-height: 1; margin: 0; }
-h1 { font-size: 2.1rem; letter-spacing: .01em; }
+h1 { font-size: clamp(1.5rem, 6.5vw, 2.1rem); letter-spacing: .01em; }
 .top .link { white-space: nowrap; }
 h2 { font-size: 1.6rem; }
 p { margin: .5rem 0; max-width: 34em; }
@@ -64,6 +64,17 @@ input[type=search], input[type=text], select {
 }
 .results img, .results .noimg { width: 4rem; height: 4rem; border-radius: 2px; object-fit: cover; background: var(--line); }
 .results strong { display: block; font-weight: 600; }
+
+/* Läuft gerade */
+.now-playing { margin-bottom: 1.25rem; }
+.now-playing > p { margin: 0 0 .35rem; }
+.now-card {
+  display: grid; grid-template-columns: 4.5rem 1fr; gap: .9rem; align-items: center; width: 100%;
+  padding: .6rem; text-align: left; background: #f4efe6; border: 1px solid var(--line); border-radius: .75rem;
+}
+.now-card img, .now-card .noimg { width: 4.5rem; height: 4.5rem; border-radius: 2px; object-fit: cover; background: var(--line); }
+.now-card strong { display: block; font-weight: 600; }
+.ghost.wide { display: block; width: 100%; margin-top: .6rem; }
 
 /* Platte */
 .disc-wrap { perspective: 1200px; margin: .5rem auto 1rem; width: min(78vw, 22rem); }

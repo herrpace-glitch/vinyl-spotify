@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { codeChallenge, getAccessToken, handleRedirect, TOKENS_KEY } from '../src/spotify/auth';
+import { codeChallenge, getAccessToken, handleRedirect, TOKENS_KEY, exportLogin, importLogin, isLoggedIn } from '../src/spotify/auth';
+import { clientId } from '../src/config';
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -54,7 +55,7 @@ describe('handleRedirect', () => {
   beforeEach(() => { localStorage.clear(); sessionStorage.clear(); vi.restoreAllMocks(); });
 
   it('tauscht den Code gegen Tokens', async () => {
-    sessionStorage.setItem('vs.spotify.verifier', 'VER');
+    localStorage.setItem('vs.spotify.verifier', 'VER');
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       jsonResponse({ access_token: 'A', expires_in: 3600, refresh_token: 'R' }),
     );
@@ -68,5 +69,33 @@ describe('handleRedirect', () => {
 
   it('ignoriert Adressen ohne Code', async () => {
     expect(await handleRedirect(new URL('https://x.test/vinyl-spotify/'))).toBe(false);
+  });
+});
+
+describe('Anmeldecode (Übertragung in die Home-Bildschirm-App)', () => {
+  beforeEach(() => { localStorage.clear(); vi.restoreAllMocks(); });
+
+  it('überträgt Refresh-Token und Client ID und meldet die Quelle ab', () => {
+    localStorage.setItem('vs.spotify.clientId', 'abcdef0123456789abcdef0123456789');
+    localStorage.setItem(TOKENS_KEY, JSON.stringify({ access: 'A', refresh: 'R1', expiresAt: Date.now() + 3600e3 }));
+    const code = exportLogin()!;
+    expect(isLoggedIn()).toBe(false); // Refresh-Token darf nur an einer Stelle weiterleben
+    localStorage.clear();
+    importLogin(code);
+    expect(clientId()).toBe('abcdef0123456789abcdef0123456789');
+    const t = JSON.parse(localStorage.getItem(TOKENS_KEY)!);
+    expect(t.refresh).toBe('R1');
+    expect(t.expiresAt).toBe(0); // erster Aufruf erneuert den Zugang
+  });
+
+  it('lehnt kaputte Codes ab', () => {
+    expect(() => importLogin('quatsch')).toThrow();
+  });
+});
+
+describe('Verifier', () => {
+  beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
+  it('fehlender Verifier → verständlicher Fehler', async () => {
+    await expect(handleRedirect(new URL('https://x.test/?code=C'))).rejects.toThrow(/anderen Fenster/);
   });
 });

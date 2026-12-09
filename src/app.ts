@@ -1,5 +1,5 @@
 import { APP_NAME, redirectUri, clientId, ownClientId, hostedClientId, setOwnClientId, isValidClientId } from './config';
-import { startLogin, handleRedirect, isLoggedIn, logout } from './spotify/auth';
+import { startLogin, handleRedirect, isLoggedIn, logout, exportLogin, importLogin, isStandalone } from './spotify/auth';
 import * as spotify from './spotify/api';
 import { findVinylTracklist, getDiscogsToken, setDiscogsToken } from './discogs/api';
 import { buildRecord } from './record/buildRecord';
@@ -33,8 +33,11 @@ function show(...children: Child[]) {
 }
 
 // ---------- Zustand ----------
+interface NowPlaying { uri: string; name: string; deviceId: string | null }
+
 interface Loaded {
   album: SpotifyAlbum;
+  now: NowPlaying | null;
   tracks: SpotifyTrack[];
   discogs: DiscogsTrack[] | null;
   discogsUrl: string | null;
@@ -70,8 +73,44 @@ function renderLogin(error?: string) {
     h('p', {}, 'Ein Album, eine Seite, dann umdrehen. Gespielt wird über deine Spotify-App. Du brauchst Spotify Premium.'),
     error ? h('p', { className: 'error' }, error) : null,
     hasId ? h('button', { className: 'primary', onclick: () => startLogin().catch((e) => renderLogin(String(e.message))) }, 'Mit Spotify anmelden') : null,
+    isStandalone() ? loginCodeImport() : null,
     spotifyAppSetup(!hasId),
   );
+}
+
+/** Home-Bildschirm-App: Anmeldecode aus Safari einfügen (falls die Anmeldung hier nicht durchkommt). */
+function loginCodeImport() {
+  const input = h('input', { type: 'text', placeholder: 'Anmeldecode einfügen', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Anmeldecode' }) as HTMLInputElement;
+  const note = h('p', { className: 'quiet' });
+  return h('details', {},
+    h('summary', {}, 'Anmeldung kommt nicht an?'),
+    h('p', {}, 'Die Home-Bildschirm-App hat einen eigenen Speicher. Melde dich in Safari auf dieser Seite an, öffne dort Einstellungen → „Anmeldung übertragen“, kopiere den Code und füge ihn hier ein.'),
+    h('div', { className: 'row' }, input, h('button', { className: 'ghost', onclick: () => {
+      try { importLogin(input.value); renderSearch(); } catch (e) { note.className = 'error'; note.textContent = (e as Error).message; }
+    } }, 'Anmelden')),
+    note,
+  );
+}
+
+/** Safari: Code erzeugen, mit dem sich die Home-Bildschirm-App anmeldet. */
+function loginCodeExport() {
+  const box = h('div', {});
+  const start = h('button', { className: 'ghost', onclick: () => {
+    const code = exportLogin();
+    if (!code) return;
+    const copy = h('button', { className: 'ghost', onclick: async () => {
+      try { await navigator.clipboard.writeText(code); copy.textContent = 'Kopiert'; } catch { copy.textContent = 'Bitte von Hand kopieren'; }
+    } }, 'Kopieren');
+    box.replaceChildren(
+      h('div', { className: 'row uri' }, h('code', {}, code), copy),
+      h('p', { className: 'quiet' }, 'Füge den Code in der Home-Bildschirm-App ein. Gib ihn niemandem weiter, er funktioniert wie ein Passwort. Dieser Browser ist jetzt abgemeldet.'),
+    );
+  } }, 'Anmeldung übertragen');
+  box.append(
+    h('p', { className: 'quiet' }, 'Für die App auf dem Home-Bildschirm, falls die Anmeldung dort nicht durchkommt.'),
+    start,
+  );
+  return box;
 }
 
 /** Anleitung + Feld für die eigene Spotify Client ID. */
@@ -129,6 +168,7 @@ function settings() {
         ' → „Generate new token“.'),
     ),
     spotifyAppSetup(false),
+    isStandalone() ? null : loginCodeExport(),
     h('p', { className: 'quiet' }, 'Tipp: Schalte in Spotify unter Einstellungen „Autoplay“ aus. Die App hält zwar selbst an, aber so bleibt es ganz still.'),
     h('div', { className: 'row' },
       h('a', { href: '?diagnose', className: 'link' }, 'Diagnose'),
@@ -167,11 +207,27 @@ function renderSearch(message?: string) {
     },
   }, input);
 
-  show(header(), form, status, results, settings());
-  input.focus();
+  const nowBox = h('div', {});
+  show(header(), nowBox, form, status, results, settings());
+  void showNowPlaying(nowBox);
 }
 
-async function openAlbum(album: SpotifyAlbum) {
+async function showNowPlaying(box: HTMLElement) {
+  let state;
+  try { state = await spotify.getPlaybackState(); } catch { return; }
+  if (!state?.album || !state.itemUri || loaded) return;
+  const album = state.album;
+  const now: NowPlaying = { uri: state.itemUri, name: state.itemName ?? '', deviceId: state.deviceId };
+  box.replaceChildren(h('section', { className: 'now-playing' },
+    h('p', { className: 'quiet' }, state.isPlaying ? 'Läuft gerade in Spotify' : 'Zuletzt in Spotify'),
+    h('button', { className: 'now-card', onclick: () => openAlbum(album, now) },
+      album.imageUrl ? h('img', { src: album.imageUrl, alt: '' }) : h('div', { className: 'noimg' }),
+      h('span', {}, h('strong', {}, album.name), album.artists.join(', '), h('br'), h('span', { className: 'quiet' }, displayTitle(now.name))),
+    ),
+  ));
+}
+
+async function openAlbum(album: SpotifyAlbum, now: NowPlaying | null = null) {
   show(header(() => renderSearch()), h('p', { className: 'quiet' }, `Lege „${album.name}“ bereit …`));
   try {
     const tracks = await spotify.getAlbumTracks(album.id);
@@ -192,8 +248,9 @@ async function openAlbum(album: SpotifyAlbum) {
     }
     const record = buildRecord(tracks, discogs, 'vinyl');
     if (discogs && record.source === 'duration') discogsNote = 'Die Discogs-Titel passten nicht zu Spotify, darum nach Spielzeit geteilt.';
-    loaded = { album, tracks, discogs, discogsUrl, discogsNote, mode: 'vinyl', record };
+    loaded = { album, now, tracks, discogs, discogsUrl, discogsNote, mode: 'vinyl', record };
     await refreshDevices();
+    if (now?.deviceId && devices.some((d) => d.id === now.deviceId)) deviceId = now.deviceId;
     renderRecord();
   } catch (e) {
     renderSearch((e as Error).message);
@@ -257,9 +314,32 @@ function renderRecord() {
     modeToggle,
     sideList(record),
     devicesField,
-    h('button', { className: 'primary', disabled: !deviceId, onclick: () => putOn(0) }, `Seite ${record.sides[0]?.label ?? 'A'} auflegen`),
+    ...startButtons(record),
     settings(),
   );
+}
+
+function startButtons(record: VinylRecord): Child[] {
+  const now = loaded?.now;
+  const idx = now ? record.sides.findIndex((s) => s.tracks.some((t) => t.uri === now.uri)) : -1;
+  const first = h('button', { className: idx >= 0 ? 'ghost wide' : 'primary', disabled: !deviceId, onclick: () => putOn(0) },
+    idx >= 0 ? `Von vorn: Seite ${record.sides[0]?.label ?? 'A'} auflegen` : `Seite ${record.sides[0]?.label ?? 'A'} auflegen`);
+  if (idx < 0 || !now) return [first];
+  const side = record.sides[idx];
+  return [
+    h('p', {}, `Gerade läuft „${displayTitle(now.name)}“ auf Seite ${side.label}.`),
+    h('button', { className: 'primary', disabled: !deviceId, onclick: () => continueOn(idx, now.uri) }, `Auf Seite ${side.label} weiterhören`),
+    first,
+  ];
+}
+
+async function continueOn(sideIndex: number, uri: string) {
+  if (!loaded) return;
+  player.load(loaded.record, deviceId);
+  unsubscribe?.();
+  renderPlaying();
+  unsubscribe = player.onChange(updatePlaying);
+  await player.attach(sideIndex, uri);
 }
 
 function setMode(mode: 'vinyl' | 'halves') {

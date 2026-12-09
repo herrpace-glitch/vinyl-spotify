@@ -25,8 +25,11 @@ export interface Device {
 export interface PlaybackState {
   isPlaying: boolean;
   itemUri: string | null;
+  itemName?: string | null;
   progressMs: number;
   deviceId: string | null;
+  /** Album des laufenden Titels (null bei Podcasts o. Ä.). */
+  album?: SpotifyAlbum | null;
 }
 
 export interface DiscogsTrack {

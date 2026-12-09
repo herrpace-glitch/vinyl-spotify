@@ -26,6 +26,19 @@ describe('spotify api', () => {
     expect(await getPlaybackState()).toBeNull();
   });
 
+  it('getPlaybackState liefert das Album des laufenden Titels', async () => {
+    sf.mockResolvedValueOnce(json({ is_playing: true, progress_ms: 10, device: { id: 'D' },
+      item: { type: 'track', uri: 'u:1', name: 'Song', album: { id: 'AL', name: 'Platte', artists: [{ name: 'Band' }], images: [], release_date: '1999-01-01' } } }));
+    const s = await getPlaybackState();
+    expect(s?.album?.id).toBe('AL');
+    expect(s?.album?.artists).toEqual(['Band']);
+  });
+
+  it('getPlaybackState bei Podcast → album null', async () => {
+    sf.mockResolvedValueOnce(json({ is_playing: true, progress_ms: 10, item: { type: 'episode', uri: 'e:1', name: 'Folge' } }));
+    expect((await getPlaybackState())?.album).toBeNull();
+  });
+
   it('playUris sendet die URIs an das Gerät', async () => {
     sf.mockResolvedValueOnce(new Response(null, { status: 204 }));
     await playUris(['spotify:track:1', 'spotify:track:2'], 'DEV');

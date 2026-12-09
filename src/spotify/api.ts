@@ -85,10 +85,20 @@ export async function getPlaybackState(): Promise<PlaybackState | null> {
   if (res.status === 204) return null;
   await check(res, 'Status');
   const data = await res.json();
+  const a = data.item?.type === 'track' ? data.item.album : null;
   return {
     isPlaying: !!data.is_playing,
     itemUri: data.item?.uri ?? null,
+    itemName: data.item?.name ?? null,
     progressMs: data.progress_ms ?? 0,
     deviceId: data.device?.id ?? null,
+    album: a ? {
+      id: a.id,
+      name: a.name,
+      artists: (a.artists ?? []).map((x: any) => x.name),
+      imageUrl: a.images?.[0]?.url ?? null,
+      totalTracks: a.total_tracks ?? 0,
+      year: String(a.release_date ?? '').slice(0, 4),
+    } : null,
   };
 }

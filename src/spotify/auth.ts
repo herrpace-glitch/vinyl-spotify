@@ -1,4 +1,4 @@
-import { clientId, redirectUri, SPOTIFY_SCOPES } from '../config';
+import { clientId, redirectUri, SPOTIFY_SCOPES, setOwnClientId, hostedClientId, isValidClientId } from '../config';
 
 export const TOKENS_KEY = 'vs.spotify.tokens';
 const VERIFIER_KEY = 'vs.spotify.verifier';
@@ -49,7 +49,8 @@ export async function startLogin(): Promise<void> {
   const id = clientId();
   if (!id) throw new Error('Keine Spotify Client ID eingetragen.');
   const verifier = generateRandomString(64);
-  sessionStorage.setItem(VERIFIER_KEY, verifier);
+  // localStorage statt sessionStorage: übersteht den Ausflug zu Spotify auch in der Home-Bildschirm-App.
+  localStorage.setItem(VERIFIER_KEY, verifier);
   const params = new URLSearchParams({
     response_type: 'code',
     client_id: id,
@@ -67,8 +68,8 @@ export async function handleRedirect(url: URL): Promise<boolean> {
   if (error) throw new Error(`Spotify-Anmeldung abgelehnt: ${error}`);
   const code = url.searchParams.get('code');
   if (!code) return false;
-  const verifier = sessionStorage.getItem(VERIFIER_KEY);
-  if (!verifier) throw new Error('Anmeldung unterbrochen (kein Verifier). Bitte erneut anmelden.');
+  const verifier = localStorage.getItem(VERIFIER_KEY);
+  if (!verifier) throw new Error('Die Anmeldung wurde in einem anderen Fenster gestartet. Bitte hier noch einmal auf „Mit Spotify anmelden“ tippen.');
 
   const res = await fetch(TOKEN_URL, {
     method: 'POST',
@@ -83,7 +84,7 @@ export async function handleRedirect(url: URL): Promise<boolean> {
   });
   if (!res.ok) throw new Error(`Token-Tausch fehlgeschlagen (${res.status}): ${await res.text()}`);
   saveFromResponse(await res.json());
-  sessionStorage.removeItem(VERIFIER_KEY);
+  localStorage.removeItem(VERIFIER_KEY);
   return true;
 }
 
@@ -126,4 +127,34 @@ export function isLoggedIn(): boolean {
 
 export function logout(): void {
   localStorage.removeItem(TOKENS_KEY);
+}
+
+// --- Anmeldung übertragen (Safari → Home-Bildschirm-App, die einen eigenen Speicher hat) ---
+
+/** Code mit Client ID und Refresh-Token. Meldet diesen Browser ab, weil der Refresh-Token nur an einer Stelle weiterleben darf. */
+export function exportLogin(): string | null {
+  const tokens = loadTokens();
+  const id = clientId();
+  if (!tokens?.refresh || !id) return null;
+  const code = btoa(JSON.stringify({ c: id, r: tokens.refresh })).replace(/=+$/, '');
+  logout();
+  return code;
+}
+
+export function importLogin(code: string): void {
+  let data: { c?: string; r?: string };
+  try {
+    data = JSON.parse(atob(code.trim()));
+  } catch {
+    throw new Error('Das ist kein gültiger Anmeldecode.');
+  }
+  if (!data.c || !data.r || !isValidClientId(data.c)) throw new Error('Das ist kein gültiger Anmeldecode.');
+  setOwnClientId(data.c === hostedClientId() ? null : data.c);
+  localStorage.setItem(TOKENS_KEY, JSON.stringify({ access: '', refresh: data.r, expiresAt: 0 }));
+}
+
+/** true in der Home-Bildschirm-App (iOS) bzw. installierten Web-App. */
+export function isStandalone(): boolean {
+  return (navigator as { standalone?: boolean }).standalone === true
+    || window.matchMedia?.('(display-mode: standalone)').matches === true;
 }

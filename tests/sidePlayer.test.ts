@@ -85,6 +85,18 @@ describe('SidePlayer', () => {
     expect(h.last().currentUri).toBe('u:a3');
   });
 
+  it('attach übernimmt eine laufende Seite ohne Neustart und hält am Seitenende an', async () => {
+    const g = setup();
+    g.player.load(record, 'D');
+    await g.player.attach(0, 'u:a2');
+    expect(g.api.playUris).not.toHaveBeenCalled();
+    expect(g.calls).toEqual(['shuffle', 'repeat']);
+    expect(g.last()).toMatchObject({ status: 'playing', sideIndex: 0, currentUri: 'u:a2' });
+    await g.poll(g.st('u:b1')); // Spotify spielt im Album einfach weiter
+    expect(g.api.pause).toHaveBeenCalled();
+    expect(g.last().status).toBe('sideEnded');
+  });
+
   it('flip spielt die nächste Seite, nach der letzten ist die Platte zu Ende', async () => {
     await h.player.flip();
     expect(h.api.playUris).toHaveBeenLastCalledWith(['u:b1', 'u:b2'], 'D');

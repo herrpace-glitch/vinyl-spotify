@@ -95,6 +95,31 @@ export class SidePlayer {
     this.schedule();
   }
 
+  /**
+   * Übernimmt eine Seite, die in Spotify schon läuft (z. B. das Album läuft bereits), ohne neu zu starten.
+   * Spielt Spotify danach in die nächste Seite weiter, hält die App dort an.
+   */
+  async attach(index: number, currentUri: string): Promise<void> {
+    if (!this.record?.sides[index]) throw new Error('Seite nicht gefunden');
+    this.stop();
+    const gen = this.generation;
+    try {
+      await this.api.setShuffle(false, this.deviceId);
+      await this.api.setRepeat('off', this.deviceId);
+    } catch (e) {
+      this.emit({ status: 'error', sideIndex: index, currentUri, message: errorText(e) });
+      return;
+    }
+    if (gen !== this.generation) return;
+    const uris = this.record.sides[index].tracks.map((t) => t.uri);
+    this.sawSideTrack = true;
+    this.sawLastTrack = currentUri === uris[uris.length - 1];
+    this.pollsSinceStart = 0;
+    this.pollErrors = 0;
+    this.emit({ status: 'playing', sideIndex: index, currentUri });
+    this.schedule();
+  }
+
   /** Umdrehen: nächste Seite auflegen. */
   async flip(): Promise<void> {
     if (!this.record) return;
