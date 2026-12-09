@@ -21,7 +21,8 @@ body {
   font: 400 1rem/1.5 var(--body);
   -webkit-font-smoothing: antialiased;
 }
-main { max-width: 34rem; margin: 0 auto; padding: 1.25rem 1.25rem 4rem; }
+main { max-width: 34rem; margin: 0 auto; padding: 1.25rem 1.25rem 2rem; }
+.credit { text-align: center; color: var(--dust); font-size: .85rem; padding: 0 1.25rem calc(2rem + env(safe-area-inset-bottom)); }
 
 h1, h2 { font-family: var(--display); font-weight: 800; line-height: 1; margin: 0; }
 h1 { font-size: clamp(1.5rem, 6.5vw, 2.1rem); letter-spacing: .01em; }
