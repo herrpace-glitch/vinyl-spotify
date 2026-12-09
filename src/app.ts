@@ -278,10 +278,17 @@ async function refreshDevices() {
   }
 }
 
-function sideList(record: VinylRecord, nowSide?: number, nowUri?: string | null) {
+/** Seitenliste. Mit onPick lässt sich jede Seite antippen und auflegen. */
+function sideList(record: VinylRecord, opts: { nowSide?: number; nowUri?: string | null; onPick?: (i: number) => void } = {}) {
+  const { nowSide, nowUri, onPick } = opts;
   return h('ul', { className: 'sides' }, ...record.sides.map((s, i) =>
-    h('li', {},
-      h('span', { className: 'letter', 'aria-label': `Seite ${s.label}` }, s.label),
+    h('li', onPick ? {
+      className: `pickable${i === nowSide ? ' current' : ''}`,
+      role: 'button', tabindex: '0', 'aria-label': `Seite ${s.label} auflegen`,
+      onclick: () => onPick(i),
+      onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPick(i); } },
+    } : {},
+      h('span', { className: 'letter', 'aria-hidden': 'true' }, s.label),
       h('div', {},
         h('ol', {}, ...s.tracks.map((t) =>
           h('li', { className: i === nowSide && t.uri === nowUri ? 'now' : '' }, h('span', {}, displayTitle(t.name)), h('span', {}, fmt(t.durationMs))))),
@@ -322,7 +329,8 @@ function renderRecord() {
     ),
     sourceText,
     modeToggle,
-    sideList(record),
+    sideList(record, { onPick: (i) => { if (deviceId) void putOn(i); } }),
+    h('p', { className: 'quiet' }, 'Tippe auf eine Seite, um sie aufzulegen.'),
     devicesField,
     ...startButtons(record),
     settings(),
@@ -433,7 +441,21 @@ function updatePlaying(s: PlayerSnapshot) {
       action.textContent = `Seite ${side?.label ?? ''} erneut auflegen`;
       break;
   }
-  listBox.replaceChildren(sideList(record, s.sideIndex, s.currentUri));
+  listBox.replaceChildren(sideList(record, { nowSide: s.sideIndex, nowUri: s.currentUri, onPick: pickSide }));
+}
+
+/** Eine bestimmte Seite auflegen, wie am Plattenspieler. Die laufende Seite wird nicht neu gestartet. */
+async function pickSide(i: number) {
+  const s = player.snapshot;
+  if (i === s.sideIndex && s.status === 'playing') return;
+  flipAnimation();
+  await player.playSide(i);
+}
+
+function flipAnimation() {
+  disc.classList.remove('flipping');
+  void disc.offsetWidth; // Animation neu starten
+  disc.classList.add('flipping');
 }
 
 async function onAction() {
@@ -441,9 +463,7 @@ async function onAction() {
   if (s.status === 'recordEnded') return renderSearch();
   if (s.status === 'error') return player.playSide(s.sideIndex);
   if (s.status === 'sideEnded') {
-    disc.classList.remove('flipping');
-    void disc.offsetWidth; // Animation neu starten
-    disc.classList.add('flipping');
+    flipAnimation();
     await player.flip();
   }
 }

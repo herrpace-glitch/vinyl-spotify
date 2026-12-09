@@ -118,6 +118,9 @@ input[type=search], input[type=text], select {
 
 .sides { list-style: none; padding: 0; margin: 1.25rem 0 0; }
 .sides > li { display: grid; grid-template-columns: 3rem 1fr; gap: .5rem; padding: .75rem 0; border-top: 1px solid var(--line); }
+.sides > li.pickable { cursor: pointer; margin: 0 -.6rem; padding: .75rem .6rem; border-radius: .5rem; -webkit-tap-highlight-color: transparent; }
+.sides > li.pickable:active { background: #00000010; }
+.sides > li.current .letter { color: var(--label); }
 .sides .letter { font-family: var(--display); font-weight: 800; font-size: 2.4rem; line-height: 1; }
 .sides ol { margin: 0; padding: 0; list-style: none; }
 .sides ol li { display: flex; justify-content: space-between; gap: 1rem; }
