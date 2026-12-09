@@ -1,4 +1,4 @@
-import { SPOTIFY_CLIENT_ID, REDIRECT_URI, SPOTIFY_SCOPES } from '../config';
+import { clientId, redirectUri, SPOTIFY_SCOPES } from '../config';
 
 export const TOKENS_KEY = 'vs.spotify.tokens';
 const VERIFIER_KEY = 'vs.spotify.verifier';
@@ -46,13 +46,15 @@ function saveFromResponse(data: { access_token: string; expires_in: number; refr
 
 // --- Ablauf ---
 export async function startLogin(): Promise<void> {
+  const id = clientId();
+  if (!id) throw new Error('Keine Spotify Client ID eingetragen.');
   const verifier = generateRandomString(64);
   sessionStorage.setItem(VERIFIER_KEY, verifier);
   const params = new URLSearchParams({
     response_type: 'code',
-    client_id: SPOTIFY_CLIENT_ID,
+    client_id: id,
     scope: SPOTIFY_SCOPES,
-    redirect_uri: REDIRECT_URI,
+    redirect_uri: redirectUri(),
     code_challenge_method: 'S256',
     code_challenge: await codeChallenge(verifier),
   });
@@ -72,10 +74,10 @@ export async function handleRedirect(url: URL): Promise<boolean> {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
-      client_id: SPOTIFY_CLIENT_ID,
+      client_id: clientId() ?? '',
       grant_type: 'authorization_code',
       code,
-      redirect_uri: REDIRECT_URI,
+      redirect_uri: redirectUri(),
       code_verifier: verifier,
     }).toString(),
   });
@@ -97,7 +99,7 @@ export function forceRefresh(): Promise<string | null> {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
-        client_id: SPOTIFY_CLIENT_ID,
+        client_id: clientId() ?? '',
         grant_type: 'refresh_token',
         refresh_token: tokens.refresh,
       }).toString(),

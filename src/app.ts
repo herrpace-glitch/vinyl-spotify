@@ -1,4 +1,4 @@
-import { REDIRECT_URI, APP_NAME } from './config';
+import { APP_NAME, redirectUri, clientId, ownClientId, hostedClientId, setOwnClientId, isValidClientId } from './config';
 import { startLogin, handleRedirect, isLoggedIn, logout } from './spotify/auth';
 import * as spotify from './spotify/api';
 import { findVinylTracklist, getDiscogsToken, setDiscogsToken } from './discogs/api';
@@ -54,7 +54,7 @@ export async function startApp(el: HTMLElement) {
   root = el;
   document.title = APP_NAME;
   try {
-    if (await handleRedirect(new URL(location.href))) history.replaceState(null, '', REDIRECT_URI);
+    if (await handleRedirect(new URL(location.href))) history.replaceState(null, '', redirectUri());
   } catch (e) {
     return renderLogin(String((e as Error).message ?? e));
   }
@@ -64,11 +64,46 @@ export async function startApp(el: HTMLElement) {
 
 // ---------- Ansichten ----------
 function renderLogin(error?: string) {
+  const hasId = !!clientId();
   show(
     h('h1', {}, APP_NAME),
-    h('p', {}, 'Ein Album, eine Seite, dann umdrehen. Gespielt wird über deine Spotify-App.'),
+    h('p', {}, 'Ein Album, eine Seite, dann umdrehen. Gespielt wird über deine Spotify-App. Du brauchst Spotify Premium.'),
     error ? h('p', { className: 'error' }, error) : null,
-    h('button', { className: 'primary', onclick: () => startLogin() }, 'Mit Spotify anmelden'),
+    hasId ? h('button', { className: 'primary', onclick: () => startLogin().catch((e) => renderLogin(String(e.message))) }, 'Mit Spotify anmelden') : null,
+    spotifyAppSetup(!hasId),
+  );
+}
+
+/** Anleitung + Feld für die eigene Spotify Client ID. */
+function spotifyAppSetup(open: boolean) {
+  const uri = redirectUri();
+  const input = h('input', { type: 'text', value: ownClientId() ?? '', placeholder: 'Client ID (32 Zeichen)', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Spotify Client ID' }) as HTMLInputElement;
+  const note = h('p', { className: 'quiet' });
+  const copy = h('button', { className: 'ghost', onclick: async () => {
+    try { await navigator.clipboard.writeText(uri); copy.textContent = 'Kopiert'; } catch { copy.textContent = 'Bitte von Hand kopieren'; }
+  } }, 'Kopieren');
+  const save = () => {
+    const v = input.value.trim();
+    if (v && !isValidClientId(v)) { note.className = 'error'; note.textContent = 'Eine Client ID hat 32 Zeichen aus 0–9 und a–f.'; return; }
+    setOwnClientId(v || null);
+    logout(); // Anmeldung gehört zur alten Client ID
+    renderLogin();
+  };
+  return h('details', { open },
+    h('summary', {}, hostedClientId() ? 'Eigene Spotify-App verwenden' : 'Spotify-App einrichten'),
+    hostedClientId()
+      ? h('p', {}, 'Ohne eigene App klappt die Anmeldung nur, wenn der Betreiber dieser Seite dein Spotify-Konto freigeschaltet hat. Mit eigener App geht es sofort:')
+      : h('p', {}, 'Einmalig, etwa fünf Minuten:'),
+    h('ol', { className: 'steps' },
+      h('li', {}, 'Öffne ', h('a', { href: 'https://developer.spotify.com/dashboard', target: '_blank', rel: 'noopener' }, 'developer.spotify.com/dashboard'), ' und melde dich mit deinem Spotify-Konto an.'),
+      h('li', {}, 'Tippe auf „Create app“. Name und Beschreibung sind egal.'),
+      h('li', {}, 'Trag bei „Redirect URIs“ genau diese Adresse ein:', h('div', { className: 'row uri' }, h('code', {}, uri), copy)),
+      h('li', {}, 'Hake „Web API“ an, speichere und kopiere die Client ID. Das Client Secret brauchst du nicht.'),
+    ),
+    h('div', { className: 'field' },
+      h('div', { className: 'row' }, input, h('button', { className: 'ghost', onclick: save }, 'Speichern')),
+      note,
+    ),
   );
 }
 
@@ -93,10 +128,11 @@ function settings() {
         'Erstellen unter ', h('a', { href: 'https://www.discogs.com/settings/developers', target: '_blank', rel: 'noopener' }, 'discogs.com/settings/developers'),
         ' → „Generate new token“.'),
     ),
+    spotifyAppSetup(false),
     h('p', { className: 'quiet' }, 'Tipp: Schalte in Spotify unter Einstellungen „Autoplay“ aus. Die App hält zwar selbst an, aber so bleibt es ganz still.'),
     h('div', { className: 'row' },
       h('a', { href: '?diagnose', className: 'link' }, 'Diagnose'),
-      h('button', { className: 'link', onclick: () => { logout(); location.href = REDIRECT_URI; } }, 'Abmelden'),
+      h('button', { className: 'link', onclick: () => { logout(); location.href = redirectUri(); } }, 'Abmelden'),
     ),
   );
 }

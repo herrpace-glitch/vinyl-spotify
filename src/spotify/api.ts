@@ -16,6 +16,10 @@ async function check(res: Response, what: string): Promise<Response> {
     reason = body?.error?.reason ?? '';
     if (body?.error?.message) message += `: ${body.error.message}`;
   } catch { /* kein JSON */ }
+  if (res.status === 403 && /not registered|developer dashboard/i.test(message)) {
+    message = 'Dein Spotify-Konto ist für diese Spotify-App nicht freigeschaltet. Bitte den Betreiber, dich freizuschalten, oder trag unter Einstellungen deine eigene Client ID ein.';
+    reason = 'USER_NOT_REGISTERED';
+  }
   throw new SpotifyError(res.status, reason, message);
 }
 

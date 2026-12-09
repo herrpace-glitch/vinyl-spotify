@@ -125,9 +125,18 @@ input[type=search], input[type=text], select {
 .row > :first-child { flex: 1; }
 
 details { margin-top: 2.5rem; color: var(--dust); }
+details { color: inherit; }
+.steps { padding-left: 1.2rem; }
+.steps li { margin: .5rem 0; }
+.uri { align-items: center; margin-top: .4rem; }
+.uri code { overflow-wrap: anywhere; font-size: .9rem; background: #f4efe6; border: 1px solid var(--line); border-radius: .5rem; padding: .6rem .7rem; }
 details summary { min-height: 3rem; display: flex; align-items: center; cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
   .spinning .label { animation: none; }
   .disc.flipping { animation: none; }
 }
+
+/* Diagnose-Seite */
+.log { white-space: pre-wrap; font-size: .85rem; background: #f4efe6; border: 1px solid var(--line); border-radius: .5rem; padding: .8rem; }
+.log .ok { color: #2f6b2f; } .log .err { color: #a3321f; }

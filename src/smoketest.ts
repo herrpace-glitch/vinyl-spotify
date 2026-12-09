@@ -1,5 +1,5 @@
 // Mini-Test (Schritt 1): anmelden, Geräte anzeigen, einen Titel auf einem Gerät starten.
-import { SPOTIFY_CLIENT_ID, REDIRECT_URI } from './config';
+import { clientId, redirectUri } from './config';
 import { startLogin, handleRedirect, isLoggedIn, logout } from './spotify/auth';
 import { spotifyFetch } from './spotify/http';
 
@@ -23,14 +23,14 @@ export async function runSmoketest(root: HTMLElement) {
 
   root.replaceChildren(el('h1', {}, 'Spotify on Vinyl: Diagnose'));
 
-  if (SPOTIFY_CLIENT_ID.length < 20) {
-    root.append(el('p', { className: 'err' }, 'In src/config.ts fehlt noch die Spotify Client ID.'));
+  if (!clientId()) {
+    root.append(el('p', { className: 'err' }, 'Keine Spotify Client ID. Trag sie auf der Startseite ein.'));
     return;
   }
 
   try {
     if (await handleRedirect(new URL(window.location.href))) {
-      history.replaceState(null, '', REDIRECT_URI);
+      history.replaceState(null, '', redirectUri() + '?diagnose');
     }
   } catch (e) {
     root.append(el('p', { className: 'err' }, String(e)));
