@@ -374,7 +374,7 @@ function renderPlaying() {
   const albumLine = h('div', { className: 'now-album' }, h('h2', {}, album.name), h('p', { className: 'quiet' }, album.artists.join(', ')));
   letter = h('div', { className: 'side-letter', 'aria-live': 'polite' });
   sideOf = h('div', { className: 'side-of' });
-  nowTitle = h('p', {});
+  nowTitle = h('div', { className: 'now-title' });
   message = h('p', { className: 'quiet' });
   action = h('button', { className: 'primary', onclick: onAction }) as HTMLButtonElement;
   listBox = h('div', {});
@@ -382,8 +382,8 @@ function renderPlaying() {
     header(() => renderSearch()),
     h('div', { className: 'disc-wrap' }, disc),
     albumLine,
-    h('div', { className: 'side-head' }, letter, sideOf),
-    nowTitle, message, action, listBox,
+    h('div', { className: 'side-head' }, letter, h('div', {}, nowTitle, sideOf)),
+    message, action, listBox,
   );
 }
 
