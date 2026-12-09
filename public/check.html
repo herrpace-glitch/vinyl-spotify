@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gerätetest</title>
+<style>
+  body { font-family: -apple-system, Helvetica, sans-serif; background: #e9e1d3; color: #241d17; margin: 0; padding: 20px; font-size: 18px; }
+  h1 { font-size: 26px; }
+  li { margin: 10px 0; }
+  .ok { color: #2f6b2f; } .bad { color: #a3321f; }
+  code { font-size: 14px; }
+</style>
+</head>
+<body>
+<h1>Gerätetest für Spotify on Vinyl</h1>
+<p>Prüft, ob dieses Gerät mit Spotify und Discogs sprechen kann. Dauert ein paar Sekunden.</p>
+<ul id="out"></ul>
+<script>
+// Bewusst altes JavaScript (ES5, XMLHttpRequest), damit es auch auf sehr alten Geräten läuft.
+var out = document.getElementById('out');
+function line(text, ok) {
+  var li = document.createElement('li');
+  li.className = ok === true ? 'ok' : ok === false ? 'bad' : '';
+  li.appendChild(document.createTextNode((ok === true ? '✔ ' : ok === false ? '✘ ' : '') + text));
+  out.appendChild(li);
+}
+line('Browser: ' + navigator.userAgent);
+line('fetch: ' + (typeof window.fetch === 'function' ? 'ja' : 'nein'), null);
+line('Promise: ' + (typeof window.Promise === 'function' ? 'ja' : 'nein'), null);
+line('crypto.subtle: ' + (window.crypto && window.crypto.subtle ? 'ja' : 'nein'), null);
+var gridOk = window.CSS && CSS.supports && CSS.supports('display', 'grid');
+line('CSS Grid: ' + (gridOk ? 'ja' : 'nein'), null);
+
+function probe(name, url, method) {
+  var xhr = new XMLHttpRequest();
+  xhr.open(method || 'GET', url, true);
+  xhr.timeout = 10000;
+  xhr.onload = function () { line(name + ': erreichbar (Status ' + xhr.status + ')', true); };
+  xhr.onerror = function () { line(name + ': NICHT erreichbar (Verbindung oder Zertifikat abgelehnt)', false); };
+  xhr.ontimeout = function () { line(name + ': keine Antwort (Zeitüberschreitung)', false); };
+  xhr.send();
+}
+probe('Spotify API', 'https://api.spotify.com/v1/me');
+probe('Spotify Anmeldung', 'https://accounts.spotify.com/api/token', 'POST');
+probe('Discogs', 'https://api.discogs.com/');
+</script>
+</body>
+</html>
