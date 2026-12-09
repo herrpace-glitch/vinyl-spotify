@@ -1,3 +1,4 @@
+import { getDiscogsToken, setDiscogsToken } from '../discogs/api';
 import { clientId, redirectUri, SPOTIFY_SCOPES, setOwnClientId, hostedClientId, isValidClientId } from '../config';
 
 export const TOKENS_KEY = 'vs.spotify.tokens';
@@ -136,13 +137,14 @@ export function exportLogin(): string | null {
   const tokens = loadTokens();
   const id = clientId();
   if (!tokens?.refresh || !id) return null;
-  const code = btoa(JSON.stringify({ c: id, r: tokens.refresh })).replace(/=+$/, '');
+  const d = getDiscogsToken();
+  const code = btoa(JSON.stringify(d ? { c: id, r: tokens.refresh, d } : { c: id, r: tokens.refresh })).replace(/=+$/, '');
   logout();
   return code;
 }
 
 export function importLogin(code: string): void {
-  let data: { c?: string; r?: string };
+  let data: { c?: string; r?: string; d?: string };
   try {
     data = JSON.parse(atob(code.trim()));
   } catch {
@@ -151,6 +153,7 @@ export function importLogin(code: string): void {
   if (!data.c || !data.r || !isValidClientId(data.c)) throw new Error('Das ist kein gültiger Anmeldecode.');
   setOwnClientId(data.c === hostedClientId() ? null : data.c);
   localStorage.setItem(TOKENS_KEY, JSON.stringify({ access: '', refresh: data.r, expiresAt: 0 }));
+  if (data.d) setDiscogsToken(data.d);
 }
 
 /** true in der Home-Bildschirm-App (iOS) bzw. installierten Web-App. */

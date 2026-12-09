@@ -107,7 +107,7 @@ function loginCodeExport() {
     );
   } }, 'Anmeldung übertragen');
   box.append(
-    h('p', { className: 'quiet' }, 'Für die App auf dem Home-Bildschirm, falls die Anmeldung dort nicht durchkommt.'),
+    h('p', { className: 'quiet' }, 'Für die App auf dem Home-Bildschirm oder ein anderes Gerät (z. B. ein Tablet neben der Anlage). Der Discogs-Schlüssel wird mit übertragen.'),
     start,
   );
   return box;
@@ -154,15 +154,25 @@ function header(back?: () => void) {
 }
 
 function settings() {
-  const input = h('input', { type: 'text', value: getDiscogsToken() ?? '', placeholder: 'Discogs-Schlüssel', autocomplete: 'off' }) as HTMLInputElement;
+  const saved = h('p', { className: 'quiet', 'aria-live': 'polite' }, getDiscogsToken() ? 'Gespeichert.' : 'Noch kein Schlüssel eingetragen.');
+  const save = () => {
+    const v = input.value.trim();
+    if (v === (getDiscogsToken() ?? '')) return;
+    setDiscogsToken(v || null);
+    saved.textContent = v ? 'Gespeichert.' : 'Schlüssel entfernt.';
+  };
+  // Speichert beim Einfügen bzw. Verlassen des Felds, nicht erst über den Knopf.
+  const input = h('input', { type: 'text', value: getDiscogsToken() ?? '', placeholder: 'Discogs-Schlüssel', autocomplete: 'off', spellcheck: 'false',
+    'aria-label': 'Discogs-Schlüssel', onchange: save, onblur: save, oninput: () => { if (input.value.trim().length >= 20) save(); } }) as HTMLInputElement;
   return h('details', {},
     h('summary', {}, 'Einstellungen'),
     h('div', { className: 'field' },
       h('label', {}, 'Discogs-Schlüssel (für die echte Seitenaufteilung)'),
       h('div', { className: 'row' },
         input,
-        h('button', { className: 'ghost', onclick: () => { setDiscogsToken(input.value || null); input.blur(); } }, 'Speichern'),
+        h('button', { className: 'ghost', onclick: () => { save(); input.blur(); } }, 'Speichern'),
       ),
+      saved,
       h('p', { className: 'quiet' },
         'Erstellen unter ', h('a', { href: 'https://www.discogs.com/settings/developers', target: '_blank', rel: 'noopener' }, 'discogs.com/settings/developers'),
         ' → „Generate new token“.'),

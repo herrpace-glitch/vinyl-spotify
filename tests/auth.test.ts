@@ -88,6 +88,22 @@ describe('Anmeldecode (Übertragung in die Home-Bildschirm-App)', () => {
     expect(t.expiresAt).toBe(0); // erster Aufruf erneuert den Zugang
   });
 
+  it('nimmt den Discogs-Schlüssel mit', () => {
+    localStorage.setItem('vs.spotify.clientId', 'abcdef0123456789abcdef0123456789');
+    localStorage.setItem(TOKENS_KEY, JSON.stringify({ access: 'A', refresh: 'R1', expiresAt: 0 }));
+    localStorage.setItem('vs.discogs.token', 'DISCOGS123');
+    const code = exportLogin()!;
+    localStorage.clear();
+    importLogin(code);
+    expect(localStorage.getItem('vs.discogs.token')).toBe('DISCOGS123');
+  });
+
+  it('alte Codes ohne Discogs-Schlüssel funktionieren weiter', () => {
+    const code = btoa(JSON.stringify({ c: 'abcdef0123456789abcdef0123456789', r: 'R' })).replace(/=+$/, '');
+    importLogin(code);
+    expect(localStorage.getItem('vs.discogs.token')).toBeNull();
+  });
+
   it('lehnt kaputte Codes ab', () => {
     expect(() => importLogin('quatsch')).toThrow();
   });
