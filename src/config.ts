@@ -1,7 +1,7 @@
 // Name der App – an einer Stelle, weil er sich noch ändern wird.
 export const APP_NAME = 'Spotify on Vinyl';
 
-export const SPOTIFY_SCOPES = 'user-read-playback-state user-modify-playback-state';
+export const SPOTIFY_SCOPES = 'user-read-playback-state user-modify-playback-state user-library-read';
 
 /**
  * Die Spotify-App des Betreibers dieser Seite. Gilt nur unter genau dieser Adresse,

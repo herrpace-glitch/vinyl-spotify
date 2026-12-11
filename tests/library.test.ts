@@ -1,0 +1,49 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+
+vi.mock('../src/spotify/http', () => ({ spotifyFetch: vi.fn() }));
+import { spotifyFetch } from '../src/spotify/http';
+import { loadSavedAlbums, blindPick, cachedAlbums } from '../src/library/crate';
+import { getStack, pushStack, STACK_SIZE } from '../src/library/stack';
+import type { SpotifyAlbum } from '../src/types';
+
+const sf = vi.mocked(spotifyFetch);
+const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
+const raw = (i: number) => ({ added_at: '', album: { id: `al${i}`, name: `Album ${i}`, artists: [{ name: 'Band' }], images: [{ url: 'x' }], total_tracks: 9, release_date: '1999-02-03' } });
+const al = (id: string): SpotifyAlbum => ({ id, name: id, artists: [], imageUrl: null, totalTracks: 1, year: '' });
+
+describe('Plattenkiste', () => {
+  beforeEach(() => { sf.mockReset(); localStorage.clear(); });
+
+  it('lädt alle Seiten, meldet jede Seite und merkt sich die Kiste', async () => {
+    sf.mockResolvedValueOnce(json({ items: [raw(1), raw(2)], next: 'https://api.spotify.com/v1/me/albums?offset=50&limit=50' }))
+      .mockResolvedValueOnce(json({ items: [raw(3)], next: null }));
+    const pages: number[] = [];
+    const all = await loadSavedAlbums((a) => pages.push(a.length));
+    expect(all.map((a) => a.id)).toEqual(['al1', 'al2', 'al3']);
+    expect(pages).toEqual([2, 3]);
+    expect(all[0].year).toBe('1999');
+    expect(cachedAlbums()).toHaveLength(3);
+  });
+
+  it('fehlende Berechtigung → Fehler mit reason SCOPE', async () => {
+    sf.mockResolvedValueOnce(json({ error: { status: 403, message: 'Insufficient client scope' } }, 403));
+    await expect(loadSavedAlbums()).rejects.toMatchObject({ reason: 'SCOPE' });
+  });
+
+  it('blind greifen nimmt nie die aktuelle Platte', () => {
+    for (const r of [0, 0.3, 0.6, 0.99]) expect(blindPick([1, 2, 3, 4], 2, () => r)).not.toBe(2);
+    expect(blindPick([1], 0)).toBe(0);
+  });
+});
+
+describe('Stapel', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('neueste oben, ohne Doppelte, begrenzt', () => {
+    pushStack(al('a')); pushStack(al('b')); pushStack(al('a'));
+    expect(getStack().map((x) => x.id)).toEqual(['a', 'b']);
+    for (let i = 0; i < 20; i++) pushStack(al(`n${i}`));
+    expect(getStack()).toHaveLength(STACK_SIZE);
+    expect(getStack()[0].id).toBe('n19');
+  });
+});
