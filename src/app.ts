@@ -3,6 +3,10 @@ import { startLogin, handleRedirect, isLoggedIn, logout, exportLogin, importLogi
 import * as spotify from './spotify/api';
 import { findVinylTracklist, getDiscogsToken, setDiscogsToken } from './discogs/api';
 import { buildRecord } from './record/buildRecord';
+import { loadSavedAlbums, cachedAlbums, blindPick } from './library/crate';
+import { getStack, pushStack } from './library/stack';
+import { getLastfmUser, getLastfmKey, setLastfm } from './lastfm/api';
+import { damalsPick } from './lastfm/findAlbum';
 import { SidePlayer, type PlayerSnapshot } from './player/sidePlayer';
 import type { SpotifyAlbum, SpotifyTrack, DiscogsTrack, VinylRecord, Device } from './types';
 
@@ -177,6 +181,7 @@ function settings() {
         'Erstellen unter ', h('a', { href: 'https://www.discogs.com/settings/developers', target: '_blank', rel: 'noopener' }, 'discogs.com/settings/developers'),
         ' → „Generate new token“.'),
     ),
+    lastfmSettings(),
     spotifyAppSetup(false),
     isStandalone() ? null : loginCodeExport(),
     h('p', { className: 'quiet' }, 'Tipp: Schalte in Spotify unter Einstellungen „Autoplay“ aus. Die App hält zwar selbst an, aber so bleibt es ganz still.'),
@@ -187,14 +192,42 @@ function settings() {
   );
 }
 
+function lastfmSettings() {
+  const user = h('input', { type: 'text', value: getLastfmUser() ?? '', placeholder: 'Last.fm-Name', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Last.fm-Name' }) as HTMLInputElement;
+  const key = h('input', { type: 'text', value: getLastfmKey() ?? '', placeholder: 'Last.fm API-Schlüssel', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Last.fm API-Schlüssel' }) as HTMLInputElement;
+  const note = h('p', { className: 'quiet', 'aria-live': 'polite' }, getLastfmUser() && getLastfmKey() ? 'Gespeichert.' : '');
+  const save = () => { setLastfm(user.value, key.value); note.textContent = user.value.trim() && key.value.trim() ? 'Gespeichert.' : ''; };
+  for (const el of [user, key]) { el.addEventListener('change', save); el.addEventListener('blur', save); }
+  return h('div', { className: 'field' },
+    h('label', {}, 'Last.fm (für „Was hast du damals gehört?“)'),
+    user, h('div', { style: 'height:.5rem' }), key,
+    note,
+    h('p', { className: 'quiet' }, 'API-Schlüssel erstellen unter ', h('a', { href: 'https://www.last.fm/api/account/create', target: '_blank', rel: 'noopener' }, 'last.fm/api/account/create'), '.'),
+  );
+}
+
 function renderSearch(message?: string) {
   player.stop();
   unsubscribe?.();
   loaded = null;
-  const results = h('ul', { className: 'results' });
-  const status = h('p', { className: 'quiet' }, message ?? '');
-  const input = h('input', { type: 'search', placeholder: 'Album oder Künstler', enterkeyhint: 'search', 'aria-label': 'Album suchen' }) as HTMLInputElement;
 
+  const nowBox = h('div', {});
+  const crateBox = h('section', { className: 'crate-section', 'aria-label': 'Plattenkiste' });
+  const damalsBox = h('section', { className: 'damals' });
+  const stackBox = h('section', { className: 'stack-section' });
+
+  show(header(), message ? h('p', { className: 'error' }, message) : null, nowBox, crateBox, damalsBox, stackBox, searchForm(), settings());
+  void showNowPlaying(nowBox);
+  renderCrate(crateBox);
+  renderDamals(damalsBox);
+  renderStack(stackBox);
+}
+
+// ---------- Suche (am Rand) ----------
+function searchForm() {
+  const results = h('ul', { className: 'results' });
+  const status = h('p', { className: 'quiet' });
+  const input = h('input', { type: 'search', placeholder: 'Etwas Bestimmtes suchen', enterkeyhint: 'search', 'aria-label': 'Album suchen' }) as HTMLInputElement;
   const form = h('form', {
     onsubmit: async (e: Event) => {
       e.preventDefault();
@@ -216,10 +249,170 @@ function renderSearch(message?: string) {
       }
     },
   }, input);
+  return h('section', { className: 'search-section' }, form, status, results);
+}
 
-  const nowBox = h('div', {});
-  show(header(), nowBox, form, status, results, settings());
-  void showNowPlaying(nowBox);
+// ---------- Plattenkiste ----------
+const CRATE_POS_KEY = 'vs.crate.pos';
+let crate: SpotifyAlbum[] = [];
+let cratePos = 0;
+
+function renderCrate(box: HTMLElement) {
+  crate = cachedAlbums();
+  const savedId = localStorage.getItem(CRATE_POS_KEY);
+  cratePos = Math.max(0, crate.findIndex((a) => a.id === savedId));
+  drawCrate(box);
+  loadSavedAlbums((soFar) => {
+    if (!box.isConnected) return;
+    const currentId = crate[cratePos]?.id ?? savedId;
+    // Erst ersetzen, wenn alles geladen ist oder noch nichts angezeigt wird – sonst springt die Kiste.
+    if (crate.length === 0 || soFar.length >= crate.length) {
+      crate = soFar;
+      cratePos = Math.max(0, crate.findIndex((a) => a.id === currentId));
+      drawCrate(box);
+    }
+  }).then((all) => {
+    if (!box.isConnected) return;
+    const currentId = crate[cratePos]?.id;
+    crate = all;
+    cratePos = Math.max(0, crate.findIndex((a) => a.id === currentId));
+    drawCrate(box);
+  }).catch((e) => {
+    if (!box.isConnected) return;
+    if ((e as { reason?: string }).reason === 'SCOPE') {
+      box.replaceChildren(
+        h('p', {}, 'Deine Plattenkiste sind die Alben aus deiner Spotify-Bibliothek. Dafür braucht die App einmal eine neue Anmeldung.'),
+        h('button', { className: 'primary', onclick: () => startLogin().catch((err) => renderLogin(String(err.message))) }, 'Neu anmelden'),
+      );
+    } else if (crate.length === 0) {
+      box.replaceChildren(h('p', { className: 'error' }, (e as Error).message));
+    }
+  });
+}
+
+function drawCrate(box: HTMLElement) {
+  if (crate.length === 0) {
+    box.replaceChildren(h('p', { className: 'quiet' }, 'Die Kiste wird gefüllt …'));
+    return;
+  }
+  const album = crate[cratePos];
+  localStorage.setItem(CRATE_POS_KEY, album.id);
+
+  // Kanten der nächsten Hüllen: je ein schmaler Streifen vom oberen Rand der nächsten Cover
+  const edges = h('div', { className: 'edges', 'aria-hidden': 'true' },
+    ...[3, 2, 1].map((k) => {
+      const next = crate[(cratePos + k) % crate.length];
+      const edge = h('div', { className: `edge edge-${k}` });
+      if (next?.imageUrl && crate.length > k) edge.style.backgroundImage = `url("${next.imageUrl}")`;
+      return edge;
+    }));
+
+  const cover = h('button', { className: 'crate-cover', 'aria-label': `${album.name} ansehen`, onclick: () => { if (!dragged) void openAlbum(album); } },
+    album.imageUrl ? h('img', { src: album.imageUrl, alt: '', draggable: 'false' }) : h('div', { className: 'noimg' }));
+  enableSwipe(cover, (dir) => step(box, dir));
+
+  box.replaceChildren(
+    h('div', { className: 'crate' }, edges, cover),
+    h('div', { className: 'crate-info' },
+      h('button', { className: 'flip-btn', 'aria-label': 'Vorige Platte', onclick: () => step(box, -1) }, '‹'),
+      h('div', {}, h('h2', {}, album.name), h('p', { className: 'quiet' }, album.artists.join(', '))),
+      h('button', { className: 'flip-btn', 'aria-label': 'Nächste Platte', onclick: () => step(box, 1) }, '›'),
+    ),
+    h('button', { className: 'primary', onclick: () => openAlbum(album, null, true) }, 'Auflegen'),
+    h('button', { className: 'link center', onclick: () => {
+      cratePos = blindPick(crate, cratePos);
+      drawCrate(box);
+    } }, 'Blind greifen'),
+  );
+}
+
+function step(box: HTMLElement, dir: 1 | -1) {
+  if (crate.length === 0) return;
+  cratePos = (cratePos + dir + crate.length) % crate.length;
+  drawCrate(box);
+  const cover = box.querySelector('.crate-cover') as HTMLElement | null;
+  if (cover && !reducedMotion()) {
+    cover.style.transition = 'none';
+    cover.style.transform = `translateX(${dir * 18}%)`;
+    void cover.offsetWidth;
+    cover.style.transition = '';
+    cover.style.transform = '';
+  }
+}
+
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+
+// Wischen: Cover folgt dem Finger, ab 60 px blättert es weiter.
+let dragged = false;
+function enableSwipe(el: HTMLElement, onSwipe: (dir: 1 | -1) => void) {
+  let startX = 0;
+  let startY = 0;
+  let dx = 0;
+  let active = false;
+  el.addEventListener('pointerdown', (e) => {
+    active = true; dragged = false; startX = e.clientX; startY = e.clientY; dx = 0;
+    el.style.transition = 'none';
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!active) return;
+    dx = e.clientX - startX;
+    if (!dragged && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.clientY - startY)) {
+      dragged = true;
+      el.setPointerCapture(e.pointerId);
+    }
+    if (dragged) el.style.transform = `translateX(${dx}px) rotate(${dx / 40}deg)`;
+  });
+  const end = () => {
+    if (!active) return;
+    active = false;
+    el.style.transition = '';
+    if (dragged && Math.abs(dx) > 60) onSwipe(dx < 0 ? 1 : -1);
+    else el.style.transform = '';
+    setTimeout(() => { dragged = false; }, 0);
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+}
+
+// ---------- Damals (Last.fm) ----------
+function renderDamals(box: HTMLElement) {
+  const user = getLastfmUser();
+  const key = getLastfmKey();
+  if (!user || !key) { box.replaceChildren(); return; }
+  const load = async () => {
+    box.replaceChildren(h('p', { className: 'quiet' }, 'Blättere in alten Jahren …'));
+    try {
+      const pick = await damalsPick(user, key, spotify.searchAlbums);
+      if (!pick) {
+        box.replaceChildren(h('p', { className: 'quiet' }, 'Diesmal nichts gefunden.'), h('button', { className: 'link', onclick: load }, 'Noch mal'));
+        return;
+      }
+      const a = pick.album;
+      box.replaceChildren(
+        h('p', { className: 'quiet' }, `${pick.season.label} oft gehört`),
+        h('button', { className: 'now-card', onclick: () => openAlbum(a) },
+          a.imageUrl ? h('img', { src: a.imageUrl, alt: '' }) : h('div', { className: 'noimg' }),
+          h('span', {}, h('strong', {}, a.name), a.artists.join(', ')),
+        ),
+        h('button', { className: 'link', onclick: load }, 'Andere Zeit'),
+      );
+    } catch (e) {
+      box.replaceChildren(h('p', { className: 'error' }, (e as Error).message), h('button', { className: 'link', onclick: load }, 'Noch mal'));
+    }
+  };
+  box.replaceChildren(h('button', { className: 'ghost wide', onclick: load }, 'Was hast du damals gehört?'));
+}
+
+// ---------- Stapel ----------
+function renderStack(box: HTMLElement) {
+  const stack = getStack();
+  if (stack.length === 0) { box.replaceChildren(); return; }
+  box.replaceChildren(
+    h('p', { className: 'quiet' }, 'Zuletzt aufgelegt'),
+    h('div', { className: 'stack' }, ...stack.map((a, i) =>
+      h('button', { className: 'stack-item', style: `z-index:${stack.length - i}`, 'aria-label': `${a.name} von ${a.artists.join(', ')}`, onclick: () => openAlbum(a) },
+        a.imageUrl ? h('img', { src: a.imageUrl, alt: '' }) : h('div', { className: 'noimg' })))),
+  );
 }
 
 async function showNowPlaying(box: HTMLElement) {
@@ -237,7 +430,7 @@ async function showNowPlaying(box: HTMLElement) {
   ));
 }
 
-async function openAlbum(album: SpotifyAlbum, now: NowPlaying | null = null) {
+async function openAlbum(album: SpotifyAlbum, now: NowPlaying | null = null, autoplay = false) {
   show(header(() => renderSearch()), h('p', { className: 'quiet' }, `Lege „${album.name}“ bereit …`));
   try {
     const tracks = await spotify.getAlbumTracks(album.id);
@@ -261,6 +454,7 @@ async function openAlbum(album: SpotifyAlbum, now: NowPlaying | null = null) {
     loaded = { album, now, tracks, discogs, discogsUrl, discogsNote, mode: 'vinyl', record };
     await refreshDevices();
     if (now?.deviceId && devices.some((d) => d.id === now.deviceId)) deviceId = now.deviceId;
+    if (autoplay && deviceId) return putOn(0);
     renderRecord();
   } catch (e) {
     renderSearch((e as Error).message);
@@ -353,6 +547,7 @@ function startButtons(record: VinylRecord): Child[] {
 
 async function continueOn(sideIndex: number, uri: string) {
   if (!loaded) return;
+  pushStack(loaded.album);
   player.load(loaded.record, deviceId);
   unsubscribe?.();
   renderPlaying();
@@ -369,6 +564,7 @@ function setMode(mode: 'vinyl' | 'halves') {
 
 async function putOn(sideIndex: number) {
   if (!loaded) return;
+  pushStack(loaded.album);
   player.load(loaded.record, deviceId);
   unsubscribe?.();
   renderPlaying();

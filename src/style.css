@@ -66,6 +66,51 @@ input[type=search], input[type=text], select {
 .results img, .results .noimg { width: 4rem; height: 4rem; border-radius: 2px; object-fit: cover; background: var(--line); }
 .results strong { display: block; font-weight: 600; }
 
+/* Plattenkiste */
+.crate-section { margin: .5rem 0 2rem; }
+.crate { position: relative; width: min(84vw, 24rem); margin: 0 auto; padding-top: 18px; }
+.edges { position: absolute; inset: 0 0 auto 0; height: 18px; }
+.edge {
+  position: absolute; left: 50%; height: 14px; border-radius: 2px 2px 0 0;
+  background: #cfc2ad center top / cover no-repeat; box-shadow: 0 -1px 0 #0000001a inset;
+}
+.edge-3 { top: 0; width: 88%; transform: translateX(-50%); filter: brightness(.72); }
+.edge-2 { top: 5px; width: 93%; transform: translateX(-50%); filter: brightness(.82); }
+.edge-1 { top: 10px; width: 97%; transform: translateX(-50%); filter: brightness(.92); }
+.crate-cover {
+  position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 0;
+  border-radius: 2px; background: var(--line); overflow: hidden; touch-action: pan-y;
+  box-shadow: 0 1px 0 #0000001f, 0 12px 28px #3a2a1a33;
+  transition: transform .28s cubic-bezier(.3, .7, .2, 1);
+}
+.crate-cover img, .crate-cover .noimg { width: 100%; height: 100%; object-fit: cover; display: block; user-select: none; -webkit-user-drag: none; }
+.crate-info { display: grid; grid-template-columns: 3rem 1fr 3rem; align-items: center; text-align: center; margin-top: 1rem; }
+.crate-info h2 { font-size: 1.7rem; }
+.crate-info p { margin: .2rem auto 0; }
+.flip-btn { min-height: 3rem; background: none; border: 0; font-size: 2rem; line-height: 1; color: var(--dust); }
+.link.center { display: block; margin: .25rem auto 0; }
+
+/* Damals */
+.damals { margin: 0 0 2rem; }
+.damals > p { margin: 0 0 .35rem; }
+
+/* Stapel */
+.stack-section { margin: 0 0 2rem; }
+.stack-section > p { margin: 0 0 .5rem; }
+.stack { display: flex; padding-left: .25rem; }
+.stack-item { position: relative; }
+.stack-item {
+  flex: 0 0 auto; width: 4.5rem; height: 4.5rem; padding: 0; border: 0; margin-left: -1.1rem;
+  border-radius: 2px; overflow: hidden; background: var(--line);
+  box-shadow: 2px 0 6px #3a2a1a2e;
+}
+.stack-item:first-child { margin-left: 0; }
+.stack-item img, .stack-item .noimg { width: 100%; height: 100%; object-fit: cover; display: block; }
+.stack-item:active { transform: translateY(-4px); }
+
+/* Suche am Rand */
+.search-section { margin-top: 1rem; }
+
 /* Läuft gerade */
 .now-playing { margin-bottom: 1.25rem; }
 .now-playing > p { margin: 0 0 .35rem; }
@@ -149,6 +194,7 @@ details { color: inherit; }
 details summary { min-height: 3rem; display: flex; align-items: center; cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
+  .crate-cover { transition: none; }
   .spinning .label { animation: none; }
   .disc.flipping { animation: none; }
 }
