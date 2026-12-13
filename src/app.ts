@@ -159,11 +159,12 @@ function header(back?: () => void) {
 
 function settings() {
   const saved = h('p', { className: 'quiet', 'aria-live': 'polite' }, getDiscogsToken() ? 'Gespeichert.' : 'Noch kein Schlüssel eingetragen.');
+  // Ein leeres Feld löscht nie etwas – entfernen nur über den eigenen Knopf.
   const save = () => {
     const v = input.value.trim();
-    if (v === (getDiscogsToken() ?? '')) return;
-    setDiscogsToken(v || null);
-    saved.textContent = v ? 'Gespeichert.' : 'Schlüssel entfernt.';
+    if (!v || v === getDiscogsToken()) return;
+    setDiscogsToken(v);
+    saved.textContent = 'Gespeichert.';
   };
   // Speichert beim Einfügen bzw. Verlassen des Felds, nicht erst über den Knopf.
   const input = h('input', { type: 'text', value: getDiscogsToken() ?? '', placeholder: 'Discogs-Schlüssel', autocomplete: 'off', spellcheck: 'false',
@@ -176,6 +177,7 @@ function settings() {
         input,
         h('button', { className: 'ghost', onclick: () => { save(); input.blur(); } }, 'Speichern'),
       ),
+      h('button', { className: 'link', onclick: () => { setDiscogsToken(null); input.value = ''; saved.textContent = 'Schlüssel entfernt.'; } }, 'Entfernen'),
       saved,
       h('p', { className: 'quiet' },
         'Erstellen unter ', h('a', { href: 'https://www.discogs.com/settings/developers', target: '_blank', rel: 'noopener' }, 'discogs.com/settings/developers'),
