@@ -70,7 +70,7 @@ export async function startApp(el: HTMLElement) {
     return renderLogin(String((e as Error).message ?? e));
   }
   if (!isLoggedIn()) return renderLogin();
-  renderSearch();
+  void renderHome();
 }
 
 // ---------- Ansichten ----------
@@ -94,7 +94,7 @@ function loginCodeImport() {
     h('summary', {}, 'Anmeldung kommt nicht an?'),
     h('p', {}, 'Die Home-Bildschirm-App hat einen eigenen Speicher. Melde dich in Safari auf dieser Seite an, öffne dort Einstellungen → „Anmeldung übertragen“, kopiere den Code und füge ihn hier ein.'),
     h('div', { className: 'row' }, input, h('button', { className: 'ghost', onclick: () => {
-      try { importLogin(input.value); renderSearch(); } catch (e) { note.className = 'error'; note.textContent = (e as Error).message; }
+      try { importLogin(input.value); void renderHome(); } catch (e) { note.className = 'error'; note.textContent = (e as Error).message; }
     } }, 'Anmelden')),
     note,
   );
@@ -271,6 +271,19 @@ function renderSearch(message?: string) {
   renderStack(stackBox);
 }
 
+// ---------- Start: laufendes Album, sonst Plattenkiste ----------
+function nowFrom(state: { itemUri: string | null; itemName?: string | null; itemDurationMs?: number | null; deviceId: string | null }): NowPlaying {
+  return { uri: state.itemUri ?? '', name: state.itemName ?? '', durationMs: state.itemDurationMs ?? null, deviceId: state.deviceId };
+}
+
+async function renderHome() {
+  show(header('kiste'));
+  let state = null;
+  try { state = await spotify.getPlaybackState(); } catch { /* dann eben die Kiste */ }
+  if (state?.isPlaying && state.album && state.itemUri) return openAlbum(state.album, nowFrom(state), 'continue');
+  renderSearch();
+}
+
 // ---------- Andere Platte (Suche) ----------
 function renderFind() {
   leaveAlbum();
@@ -373,7 +386,7 @@ function drawCrate(box: HTMLElement) {
       h('div', {}, h('h2', {}, album.name), h('p', { className: 'quiet' }, album.artists.join(', '))),
       h('button', { className: 'flip-btn', 'aria-label': 'Nächste Platte', onclick: () => step(box, 1) }, '›'),
     ),
-    h('button', { className: 'primary', onclick: () => openAlbum(album, null, true) }, 'Auflegen'),
+    h('button', { className: 'primary', onclick: () => openAlbum(album, null, 'play') }, 'Auflegen'),
     h('button', { className: 'link center', onclick: () => {
       cratePos = blindPick(crate, cratePos);
       drawCrate(box);
@@ -475,7 +488,7 @@ async function showNowPlaying(box: HTMLElement) {
   try { state = await spotify.getPlaybackState(); } catch { return; }
   if (!state?.album || !state.itemUri || loaded) return;
   const album = state.album;
-  const now: NowPlaying = { uri: state.itemUri, name: state.itemName ?? '', durationMs: state.itemDurationMs ?? null, deviceId: state.deviceId };
+  const now = nowFrom(state);
   box.replaceChildren(h('section', { className: 'now-playing' },
     h('p', { className: 'quiet' }, state.isPlaying ? 'Läuft gerade in Spotify' : 'Zuletzt in Spotify'),
     h('button', { className: 'now-card', onclick: () => openAlbum(album, now) },
@@ -485,7 +498,12 @@ async function showNowPlaying(box: HTMLElement) {
   ));
 }
 
-async function openAlbum(album: SpotifyAlbum, now: NowPlaying | null = null, autoplay = false) {
+/**
+ * Lädt ein Album und bildet die Seiten.
+ * 'show': Plattenansicht, 'play': Seite A sofort auflegen,
+ * 'continue': auf der Seite des laufenden Titels weiterhören (sonst Plattenkiste).
+ */
+async function openAlbum(album: SpotifyAlbum, now: NowPlaying | null = null, mode: 'show' | 'play' | 'continue' = 'show') {
   show(header(), h('p', { className: 'quiet' }, `Lege „${album.name}“ bereit …`));
   try {
     const tracks = await spotify.getAlbumTracks(album.id);
@@ -494,7 +512,7 @@ async function openAlbum(album: SpotifyAlbum, now: NowPlaying | null = null, aut
     let discogsNote: string | null = null;
     const token = getDiscogsToken();
     if (!token) {
-      discogsNote = 'Ohne Discogs-Schlüssel wird nach Spielzeit geteilt. Du kannst ihn unten in den Einstellungen eintragen.';
+      discogsNote = 'Ohne Discogs-Schlüssel wird nach Spielzeit geteilt. Du kannst ihn unter Einstellungen eintragen.';
     } else {
       try {
         const found = await findVinylTracklist(album.artists[0] ?? '', album.name, token);
@@ -509,7 +527,14 @@ async function openAlbum(album: SpotifyAlbum, now: NowPlaying | null = null, aut
     loaded = { album, now, tracks, discogs, discogsUrl, discogsNote, mode: 'vinyl', record };
     await refreshDevices();
     if (now?.deviceId && devices.some((d) => d.id === now.deviceId)) deviceId = now.deviceId;
-    if (autoplay && deviceId) return putOn(0);
+    if (mode === 'play' && deviceId) return putOn(0);
+    if (mode === 'continue') {
+      for (let i = 0; now && i < record.sides.length; i++) {
+        const uri = findTrackUri(record.sides[i].tracks, now.uri, now.name, now.durationMs);
+        if (uri) return continueOn(i, uri);
+      }
+      return renderSearch(); // Titel nicht zuzuordnen: lieber die Kiste als eine falsche Seite
+    }
     renderRecord();
   } catch (e) {
     renderSearch((e as Error).message);
