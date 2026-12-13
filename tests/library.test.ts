@@ -25,6 +25,45 @@ describe('Plattenkiste', () => {
     expect(cachedAlbums()).toHaveLength(3);
   });
 
+  it('unveränderte Bibliothek: nur eine Anfrage, Rest aus dem Speicher', async () => {
+    sf.mockResolvedValueOnce(json({ total: 3, items: [raw(1), raw(2)], next: 'https://api.spotify.com/v1/me/albums?offset=50&limit=50' }))
+      .mockResolvedValueOnce(json({ total: 3, items: [raw(3)], next: null }));
+    await loadSavedAlbums();
+    localStorage.setItem('vs.crate.checkedAt', '0');
+    sf.mockReset();
+    sf.mockResolvedValueOnce(json({ total: 3, items: [raw(1), raw(2)], next: 'https://api.spotify.com/v1/me/albums?offset=50&limit=50' }));
+    const again = await loadSavedAlbums();
+    expect(sf).toHaveBeenCalledTimes(1);
+    expect(again).toHaveLength(3);
+  });
+
+  it('neues Album gespeichert → lädt neu', async () => {
+    sf.mockResolvedValueOnce(json({ total: 1, items: [raw(1)], next: null }));
+    await loadSavedAlbums();
+    localStorage.setItem('vs.crate.checkedAt', '0');
+    sf.mockReset();
+    sf.mockResolvedValueOnce(json({ total: 2, items: [raw(9), raw(1)], next: null }));
+    expect((await loadSavedAlbums()).map((a) => a.id)).toEqual(['al9', 'al1']);
+  });
+
+  it('kurz nach dem letzten Laden: gar keine Anfrage', async () => {
+    sf.mockResolvedValueOnce(json({ total: 1, items: [raw(1)], next: null }));
+    await loadSavedAlbums();
+    sf.mockReset();
+    await loadSavedAlbums();
+    expect(sf).not.toHaveBeenCalled();
+  });
+
+  it('Spotify bremst (429) → bricht ab, ohne zu warten, und behält die Kiste', async () => {
+    sf.mockResolvedValueOnce(json({ total: 1, items: [raw(1)], next: null }));
+    await loadSavedAlbums();
+    localStorage.setItem('vs.crate.checkedAt', '0');
+    sf.mockReset();
+    sf.mockResolvedValueOnce(new Response('', { status: 429, headers: { 'Retry-After': '30' } }));
+    expect((await loadSavedAlbums()).map((a) => a.id)).toEqual(['al1']);
+    expect(sf.mock.calls[0][1]).toMatchObject({ noRetry: true });
+  });
+
   it('fehlende Berechtigung → Fehler mit reason SCOPE', async () => {
     sf.mockResolvedValueOnce(json({ error: { status: 403, message: 'Insufficient client scope' } }, 403));
     await expect(loadSavedAlbums()).rejects.toMatchObject({ reason: 'SCOPE' });

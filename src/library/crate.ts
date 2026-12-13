@@ -15,22 +15,61 @@ export function toAlbum(a: any): SpotifyAlbum {
   };
 }
 
-/** Gespeicherte Alben, zuletzt gespeichert zuerst. onPage meldet jede geladene Seite (für schnellen Start). */
+const META_KEY = 'vs.crate.meta';
+const CHECKED_KEY = 'vs.crate.checkedAt';
+const FRESH_MS = 10 * 60_000;
+
+interface Meta { total: number; firstId: string | null }
+
+function readMeta(): Meta | null {
+  try { return JSON.parse(localStorage.getItem(META_KEY) ?? 'null'); } catch { return null; }
+}
+
+/**
+ * Gespeicherte Alben, zuletzt gespeichert zuerst. Schont Spotify:
+ * - innerhalb von 10 Minuten nach dem letzten Abgleich keine Anfrage,
+ * - sonst nur die erste Seite; sind Anzahl und neuestes Album gleich, bleibt die gemerkte Kiste,
+ * - bremst Spotify (429), bleibt die gemerkte Kiste, ohne zu warten.
+ * onPage meldet jede neu geladene Seite.
+ */
 export async function loadSavedAlbums(onPage?: (soFar: SpotifyAlbum[]) => void): Promise<SpotifyAlbum[]> {
+  const cache = cachedAlbums();
+  const meta = readMeta();
+  const checkedAt = Number(localStorage.getItem(CHECKED_KEY) ?? 0);
+  if (cache.length && meta && Date.now() - checkedAt < FRESH_MS) return cache;
+
   const albums: SpotifyAlbum[] = [];
   let path: string | null = 'me/albums?limit=50';
+  let first = true;
+  let total = 0;
   while (path) {
-    const res = await spotifyFetch(path);
+    const res = await spotifyFetch(path, { noRetry: true });
     if (res.status === 401 || res.status === 403) {
       throw new SpotifyError(res.status, 'SCOPE', 'Für deine Plattenkiste braucht die App einmal eine neue Anmeldung.');
     }
+    if (res.status === 429 && cache.length) return cache;
     if (!res.ok) throw new SpotifyError(res.status, '', `Bibliothek laden fehlgeschlagen (${res.status})`);
     const data: any = await res.json();
-    for (const item of data.items ?? []) if (item.album) albums.push(toAlbum(item.album));
+    total = Number(data.total ?? 0);
+    const page = (data.items ?? []).filter((i: any) => i.album).map((i: any) => toAlbum(i.album));
+
+    if (first) {
+      first = false;
+      const firstId = page[0]?.id ?? null;
+      if (meta && cache.length && meta.total === data.total && meta.firstId === firstId) {
+        localStorage.setItem(CHECKED_KEY, String(Date.now()));
+        return cache;
+      }
+    }
+    albums.push(...page);
     onPage?.(albums.slice());
     path = data.next ? String(data.next).replace('https://api.spotify.com/v1/', '') : null;
   }
-  try { localStorage.setItem(CACHE_KEY, JSON.stringify(albums)); } catch { /* Speicher voll: egal */ }
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(albums));
+    localStorage.setItem(META_KEY, JSON.stringify({ total, firstId: albums[0]?.id ?? null }));
+    localStorage.setItem(CHECKED_KEY, String(Date.now()));
+  } catch { /* Speicher voll: egal */ }
   return albums;
 }
 

@@ -15,7 +15,12 @@ async function send(path: string, init: RequestInit, token: string | null): Prom
  * Ruft die Spotify Web API auf.
  * 401 → einmal Zugang erneuern und wiederholen. 429 → laut Retry-After warten und einmal wiederholen.
  */
-export async function spotifyFetch(path: string, init: RequestInit = {}): Promise<Response> {
+export type SpotifyInit = RequestInit & {
+  /** Bei 429 nicht warten, sondern die Antwort sofort zurückgeben (für Hintergrund-Ladevorgänge). */
+  noRetry?: boolean;
+};
+
+export async function spotifyFetch(path: string, init: SpotifyInit = {}): Promise<Response> {
   let res = await send(path, init, await getAccessToken());
 
   if (res.status === 401) {
@@ -24,7 +29,7 @@ export async function spotifyFetch(path: string, init: RequestInit = {}): Promis
     res = await send(path, init, fresh);
   }
 
-  if (res.status === 429) {
+  if (res.status === 429 && !init.noRetry) {
     const seconds = Number(res.headers.get('Retry-After') ?? '1');
     await sleep((Number.isFinite(seconds) ? seconds : 1) * 1000);
     res = await send(path, init, await getAccessToken());
