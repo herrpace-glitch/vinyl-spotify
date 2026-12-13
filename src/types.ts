@@ -20,6 +20,8 @@ export interface Device {
   name: string;
   type: string;
   isActive: boolean;
+  /** Spotify erlaubt keine Fernsteuerung dieses Geräts über die Web API. */
+  isRestricted?: boolean;
 }
 
 export interface PlaybackState {

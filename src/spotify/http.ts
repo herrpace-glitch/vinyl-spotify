@@ -2,6 +2,8 @@ import { getAccessToken, forceRefresh } from './auth';
 
 const BASE = 'https://api.spotify.com/v1/';
 
+const MAX_WAIT_S = 5;
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function send(path: string, init: RequestInit, token: string | null): Promise<Response> {
@@ -31,7 +33,9 @@ export async function spotifyFetch(path: string, init: SpotifyInit = {}): Promis
 
   if (res.status === 429 && !init.noRetry) {
     const seconds = Number(res.headers.get('Retry-After') ?? '1');
-    await sleep((Number.isFinite(seconds) ? seconds : 1) * 1000);
+    // Nur kurz warten; bei langen Sperren lieber gleich Bescheid geben als stumm hängen.
+    if (!Number.isFinite(seconds) || seconds > MAX_WAIT_S) return res;
+    await sleep(seconds * 1000);
     res = await send(path, init, await getAccessToken());
   }
 

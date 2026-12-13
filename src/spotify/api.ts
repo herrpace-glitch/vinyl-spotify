@@ -54,8 +54,8 @@ export async function getDevices(): Promise<Device[]> {
   const res = await check(await spotifyFetch('me/player/devices'), 'Geräte laden');
   const data = await res.json();
   return (data.devices ?? [])
-    .filter((d: any) => d.id && !d.is_restricted)
-    .map((d: any): Device => ({ id: d.id, name: d.name, type: d.type, isActive: !!d.is_active }));
+    .filter((d: any) => d.id)
+    .map((d: any): Device => ({ id: d.id, name: d.name, type: d.type, isActive: !!d.is_active, isRestricted: !!d.is_restricted }));
 }
 
 export async function playUris(uris: string[], deviceId: string): Promise<void> {

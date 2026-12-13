@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('../src/spotify/http', () => ({ spotifyFetch: vi.fn() }));
 
 import { spotifyFetch } from '../src/spotify/http';
-import { getAlbumTracks, getPlaybackState, playUris, SpotifyError } from '../src/spotify/api';
+import { getAlbumTracks, getPlaybackState, playUris, getDevices, SpotifyError } from '../src/spotify/api';
 
 const sf = vi.mocked(spotifyFetch);
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
@@ -19,6 +19,14 @@ describe('spotify api', () => {
     expect(tracks).toHaveLength(62);
     expect(tracks[61].uri).toBe('spotify:track:61');
     expect(sf.mock.calls[1][0]).toBe('albums/X/tracks?offset=50&limit=50');
+  });
+
+  it('getDevices behält gesperrte Geräte, markiert sie aber', async () => {
+    sf.mockResolvedValueOnce(json({ devices: [
+      { id: 'A', name: 'Box', type: 'Speaker', is_active: false, is_restricted: true },
+      { id: null, name: 'Ohne ID', type: 'Speaker', is_active: false, is_restricted: false },
+    ] }));
+    expect(await getDevices()).toEqual([{ id: 'A', name: 'Box', type: 'Speaker', isActive: false, isRestricted: true }]);
   });
 
   it('getPlaybackState bei 204 → null', async () => {

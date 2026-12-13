@@ -35,6 +35,12 @@ describe('spotifyFetch', () => {
     expect(forceRefresh).toHaveBeenCalledTimes(1);
   });
 
+  it('wartet bei langer Sperre nicht, sondern gibt 429 sofort zurück', async () => {
+    const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 429, headers: { 'Retry-After': '600' } }));
+    expect((await spotifyFetch('me')).status).toBe(429);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
   it('wartet bei 429 laut Retry-After und wiederholt einmal', async () => {
     vi.useFakeTimers();
     const f = vi.spyOn(globalThis, 'fetch')

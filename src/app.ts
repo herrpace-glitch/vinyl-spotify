@@ -463,14 +463,22 @@ async function openAlbum(album: SpotifyAlbum, now: NowPlaying | null = null, aut
   }
 }
 
+let deviceError: string | null = null;
+
 async function refreshDevices() {
   try {
     devices = await spotify.getDevices();
-  } catch {
+    deviceError = null;
+  } catch (e) {
     devices = [];
+    const status = (e as { status?: number }).status;
+    deviceError = status === 429
+      ? 'Spotify bremst gerade zu viele Anfragen dieser App. Bitte ein, zwei Minuten warten und dann „Geräte neu laden“.'
+      : (e as Error).message;
   }
-  if (!devices.some((d) => d.id === deviceId)) {
-    deviceId = (devices.find((d) => d.isActive) ?? devices[0])?.id ?? '';
+  const usable = devices.filter((d) => !d.isRestricted);
+  if (!usable.some((d) => d.id === deviceId)) {
+    deviceId = (usable.find((d) => d.isActive) ?? usable[0])?.id ?? '';
   }
 }
 
@@ -506,14 +514,20 @@ function renderRecord() {
   ) : null;
 
   const select = h('select', { 'aria-label': 'Abspielgerät', onchange: (e: Event) => { deviceId = (e.target as HTMLSelectElement).value; } },
-    ...devices.map((d) => h('option', { value: d.id, selected: d.id === deviceId }, `${d.name}${d.isActive ? ' (aktiv)' : ''}`)));
+    ...devices.map((d) => h('option', { value: d.id, selected: d.id === deviceId, disabled: !!d.isRestricted },
+      `${d.name}${d.isActive ? ' (aktiv)' : ''}${d.isRestricted ? ' – nicht steuerbar' : ''}`)));
+  const restrictedNote = devices.some((d) => d.isRestricted)
+    ? h('p', { className: 'quiet' }, 'Geräte mit „nicht steuerbar“ lassen sich laut Spotify nicht von außen fernsteuern. Starte die Musik dort über die Spotify-App und nutze dann „Weiterhören“.')
+    : null;
 
   const devicesField = h('div', { className: 'field' },
     h('label', {}, 'Abspielen auf'),
     devices.length
-      ? h('div', { className: 'row' }, select, h('button', { className: 'ghost', onclick: async () => { await refreshDevices(); renderRecord(); } }, 'Neu laden'))
+      ? h('div', {}, h('div', { className: 'row' }, select, h('button', { className: 'ghost', onclick: async () => { await refreshDevices(); renderRecord(); } }, 'Neu laden')), restrictedNote)
       : h('div', {},
-          h('p', {}, 'Kein Spotify-Gerät gefunden. Öffne Spotify auf dem Handy, Rechner oder Lautsprecher.'),
+          deviceError
+            ? h('p', { className: 'error' }, deviceError)
+            : h('p', {}, 'Kein Spotify-Gerät gefunden. Lautsprecher im Standby zeigt Spotify oft nicht an: Starte kurz etwas in der Spotify-App auf dem Lautsprecher, pausiere und lade dann neu.'),
           h('button', { className: 'ghost', onclick: async () => { await refreshDevices(); renderRecord(); } }, 'Geräte neu laden')),
   );
 

@@ -210,5 +210,6 @@ function errorText(e: unknown): string {
   const reason = (e as { reason?: string })?.reason;
   if (reason === 'NO_ACTIVE_DEVICE') return 'Kein aktives Spotify-Gerät. Öffne Spotify auf einem Gerät.';
   if (reason === 'PREMIUM_REQUIRED') return 'Dafür braucht Spotify ein Premium-Konto.';
+  if ((e as { status?: number })?.status === 429) return 'Spotify bremst gerade zu viele Anfragen dieser App. Bitte ein, zwei Minuten warten.';
   return e instanceof Error ? e.message : String(e);
 }
