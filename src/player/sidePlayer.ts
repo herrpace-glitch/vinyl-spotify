@@ -1,5 +1,5 @@
 import type { PlaybackState, VinylRecord, Side } from '../types';
-import { normalizeTitle } from '../record/match';
+import { findTrackUri } from '../record/findTrack';
 
 export interface PlayerApi {
   playUris(uris: string[], deviceId: string): Promise<void>;
@@ -220,16 +220,8 @@ function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-/**
- * URI des laufenden Titels aus Sicht der Seite. Meldet Spotify eine andere ID (z. B. Länderversion),
- * zählt ein Titel der Seite mit gleichem Namen und fast gleicher Länge.
- */
+/** URI des laufenden Titels aus Sicht der Seite (fremde Titel behalten ihre eigene ID). */
 function resolveUri(side: Side, state: PlaybackState | null): string | null {
   const uri = state?.itemUri ?? null;
-  if (!uri || side.tracks.some((t) => t.uri === uri)) return uri;
-  const name = state?.itemName ? normalizeTitle(state.itemName) : '';
-  if (!name) return uri;
-  const match = side.tracks.find((t) => normalizeTitle(t.name) === name
-    && (state?.itemDurationMs == null || Math.abs(t.durationMs - state.itemDurationMs) < 3000));
-  return match ? match.uri : uri;
+  return findTrackUri(side.tracks, uri, state?.itemName, state?.itemDurationMs) ?? uri;
 }

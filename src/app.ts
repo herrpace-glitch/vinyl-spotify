@@ -3,6 +3,7 @@ import { startLogin, handleRedirect, isLoggedIn, logout, exportLogin, importLogi
 import * as spotify from './spotify/api';
 import { findVinylTracklist, getDiscogsToken, setDiscogsToken } from './discogs/api';
 import { buildRecord } from './record/buildRecord';
+import { findTrackUri } from './record/findTrack';
 import { loadSavedAlbums, cachedAlbums, blindPick } from './library/crate';
 import { getStack, pushStack } from './library/stack';
 import { getLastfmUser, getLastfmKey, setLastfm } from './lastfm/api';
@@ -26,6 +27,9 @@ function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, 
 /** Anzeige ohne Zusätze wie "- Remastered 2009". */
 export const displayTitle = (name: string) =>
   name.replace(/\s+-\s+(?:\d{4}\s+)?(?:remaster(?:ed)?|mono|stereo)\b.*$/i, '').replace(/\s*\((?:\d{4}\s+)?remaster(?:ed)?[^)]*\)/i, '') || name;
+/** Albumname ohne Zusätze wie "(Remastered)" oder "(Deluxe Edition)". */
+export const displayAlbum = (name: string) =>
+  name.replace(/\s*[([](?:[^)\]]*\b(?:remaster(?:ed)?|deluxe|edition|anniversary|expanded|bonus)\b[^)\]]*)[)\]]/gi, '').trim() || name;
 const fmt = (ms: number) => {
   const s = Math.round(ms / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -33,11 +37,14 @@ const fmt = (ms: number) => {
 
 function show(...children: Child[]) {
   root.replaceChildren(...(children.filter(Boolean) as (Node | string)[]));
-  window.scrollTo(0, 0);
+  // iOS übernimmt die Scrollposition sonst manchmal in die neue Ansicht.
+  const top = () => { window.scrollTo(0, 0); if (document.scrollingElement) document.scrollingElement.scrollTop = 0; };
+  top();
+  requestAnimationFrame(top);
 }
 
 // ---------- Zustand ----------
-interface NowPlaying { uri: string; name: string; deviceId: string | null }
+interface NowPlaying { uri: string; name: string; durationMs: number | null; deviceId: string | null }
 
 interface Loaded {
   album: SpotifyAlbum;
@@ -153,7 +160,7 @@ function spotifyAppSetup(open: boolean) {
 function header(back?: () => void) {
   return h('div', { className: 'top' },
     h('h1', {}, APP_NAME),
-    back ? h('button', { className: 'link', onclick: back }, 'Andere Platte') : null,
+    back ? h('button', { className: 'link', onclick: back }, 'Zur Kiste') : null,
   );
 }
 
@@ -422,7 +429,7 @@ async function showNowPlaying(box: HTMLElement) {
   try { state = await spotify.getPlaybackState(); } catch { return; }
   if (!state?.album || !state.itemUri || loaded) return;
   const album = state.album;
-  const now: NowPlaying = { uri: state.itemUri, name: state.itemName ?? '', deviceId: state.deviceId };
+  const now: NowPlaying = { uri: state.itemUri, name: state.itemName ?? '', durationMs: state.itemDurationMs ?? null, deviceId: state.deviceId };
   box.replaceChildren(h('section', { className: 'now-playing' },
     h('p', { className: 'quiet' }, state.isPlaying ? 'Läuft gerade in Spotify' : 'Zuletzt in Spotify'),
     h('button', { className: 'now-card', onclick: () => openAlbum(album, now) },
@@ -504,61 +511,71 @@ function sideList(record: VinylRecord, opts: { nowSide?: number; nowUri?: string
 function renderRecord() {
   if (!loaded) return;
   const { album, record, discogsNote, discogsUrl } = loaded;
-  const sourceText = record.source === 'discogs'
-    ? h('p', { className: 'quiet' }, `${record.sides.length} Seiten laut `, discogsUrl ? h('a', { href: discogsUrl, target: '_blank', rel: 'noopener' }, 'Discogs') : 'Discogs', '.')
-    : h('p', { className: 'quiet' }, record.discogsSideCount ? `In zwei Hälften nach Spielzeit geteilt (die Platte hat ${record.discogsSideCount} Seiten).` : (discogsNote ?? 'Nach Spielzeit geteilt.'));
+  const source = record.source === 'discogs'
+    ? h('p', { className: 'quiet small' }, `${record.sides.length} Seiten laut `, discogsUrl ? h('a', { href: discogsUrl, target: '_blank', rel: 'noopener' }, 'Discogs') : 'Discogs')
+    : h('p', { className: 'quiet small' }, record.discogsSideCount ? `In zwei Hälften geteilt, die Platte hat ${record.discogsSideCount} Seiten` : (discogsNote ?? 'Nach Spielzeit geteilt'));
 
   const modeToggle = (record.discogsSideCount ?? 0) > 2 ? h('div', { className: 'segmented', role: 'group', 'aria-label': 'Aufteilung' },
-    h('button', { className: 'ghost', 'aria-pressed': String(loaded.mode === 'vinyl'), onclick: () => setMode('vinyl') }, `${record.discogsSideCount} Seiten wie die Platte`),
+    h('button', { className: 'ghost', 'aria-pressed': String(loaded.mode === 'vinyl'), onclick: () => setMode('vinyl') }, `${record.discogsSideCount} Seiten`),
     h('button', { className: 'ghost', 'aria-pressed': String(loaded.mode === 'halves'), onclick: () => setMode('halves') }, '2 Hälften'),
   ) : null;
 
-  const select = h('select', { 'aria-label': 'Abspielgerät', onchange: (e: Event) => { deviceId = (e.target as HTMLSelectElement).value; } },
-    ...devices.map((d) => h('option', { value: d.id, selected: d.id === deviceId, disabled: !!d.isRestricted },
-      `${d.name}${d.isActive ? ' (aktiv)' : ''}${d.isRestricted ? ' – nicht steuerbar' : ''}`)));
-  const restrictedNote = devices.some((d) => d.isRestricted)
-    ? h('p', { className: 'quiet' }, 'Geräte mit „nicht steuerbar“ lassen sich laut Spotify nicht von außen fernsteuern. Starte die Musik dort über die Spotify-App und nutze dann „Weiterhören“.')
-    : null;
-
-  const devicesField = h('div', { className: 'field' },
-    h('label', {}, 'Abspielen auf'),
-    devices.length
-      ? h('div', {}, h('div', { className: 'row' }, select, h('button', { className: 'ghost', onclick: async () => { await refreshDevices(); renderRecord(); } }, 'Neu laden')), restrictedNote)
-      : h('div', {},
-          deviceError
-            ? h('p', { className: 'error' }, deviceError)
-            : h('p', {}, 'Kein Spotify-Gerät gefunden. Lautsprecher im Standby zeigt Spotify oft nicht an: Starte kurz etwas in der Spotify-App auf dem Lautsprecher, pausiere und lade dann neu.'),
-          h('button', { className: 'ghost', onclick: async () => { await refreshDevices(); renderRecord(); } }, 'Geräte neu laden')),
-  );
+  // Läuft dieses Album gerade? Dann ist Weiterhören die Hauptaktion.
+  const now = loaded.now;
+  let nowIdx = -1;
+  let nowUri: string | null = null;
+  if (now) {
+    for (let i = 0; i < record.sides.length && nowIdx < 0; i++) {
+      nowUri = findTrackUri(record.sides[i].tracks, now.uri, now.name, now.durationMs);
+      if (nowUri) nowIdx = i;
+    }
+  }
+  const first = record.sides[0]?.label ?? 'A';
+  const nowBlock = nowIdx >= 0 && nowUri ? h('div', { className: 'continue' },
+    h('p', {}, `Gerade läuft „${displayTitle(now!.name)}“ auf Seite ${record.sides[nowIdx].label}.`),
+    h('button', { className: 'primary', disabled: !deviceId, onclick: () => continueOn(nowIdx, nowUri!) }, `Auf Seite ${record.sides[nowIdx].label} weiterhören`),
+  ) : null;
 
   show(
     header(() => renderSearch()),
     h('div', { className: 'album-head' },
-      album.imageUrl ? h('img', { src: album.imageUrl, alt: '' }) : h('div', {}),
-      h('div', {}, h('h2', {}, album.name), h('p', { className: 'quiet' }, album.artists.join(', '))),
+      album.imageUrl ? h('img', { src: album.imageUrl, alt: '' }) : h('div', { className: 'noimg' }),
+      h('div', {}, h('h2', {}, displayAlbum(album.name)), h('p', { className: 'quiet' }, album.artists.join(', ')), source),
     ),
-    sourceText,
+    nowBlock,
     modeToggle,
-    sideList(record, { onPick: (i) => { if (deviceId) void putOn(i); } }),
-    h('p', { className: 'quiet' }, 'Tippe auf eine Seite, um sie aufzulegen.'),
-    devicesField,
-    ...startButtons(record),
-    settings(),
+    h('p', { className: 'quiet small hint' }, 'Tippe eine Seite an, um sie aufzulegen.'),
+    sideList(record, { nowSide: nowIdx >= 0 ? nowIdx : undefined, nowUri, onPick: (i) => { if (deviceId) void putOn(i); } }),
+    h('button', { className: nowBlock ? 'ghost wide' : 'primary', disabled: !deviceId, onclick: () => putOn(0) },
+      nowBlock ? `Von vorn: Seite ${first} auflegen` : `Seite ${first} auflegen`),
+    deviceLine(),
   );
 }
 
-function startButtons(record: VinylRecord): Child[] {
-  const now = loaded?.now;
-  const idx = now ? record.sides.findIndex((s) => s.tracks.some((t) => t.uri === now.uri)) : -1;
-  const first = h('button', { className: idx >= 0 ? 'ghost wide' : 'primary', disabled: !deviceId, onclick: () => putOn(0) },
-    idx >= 0 ? `Von vorn: Seite ${record.sides[0]?.label ?? 'A'} auflegen` : `Seite ${record.sides[0]?.label ?? 'A'} auflegen`);
-  if (idx < 0 || !now) return [first];
-  const side = record.sides[idx];
-  return [
-    h('p', {}, `Gerade läuft „${displayTitle(now.name)}“ auf Seite ${side.label}.`),
-    h('button', { className: 'primary', disabled: !deviceId, onclick: () => continueOn(idx, now.uri) }, `Auf Seite ${side.label} weiterhören`),
-    first,
-  ];
+/** Eine ruhige Zeile „Spielt auf …“; die Auswahl erscheint erst auf Wunsch. */
+function deviceLine() {
+  const reload = async () => { await refreshDevices(); renderRecord(); };
+  const usable = devices.filter((d) => !d.isRestricted);
+  if (usable.length === 0) {
+    return h('div', { className: 'device-line' },
+      deviceError
+        ? h('p', { className: 'error' }, deviceError)
+        : h('p', { className: 'quiet' }, 'Kein Spotify-Gerät gefunden. Lautsprecher im Standby zeigt Spotify oft nicht: Starte dort kurz etwas in der Spotify-App, pausiere und lade dann neu.'),
+      h('button', { className: 'link', onclick: reload }, 'Geräte neu laden'));
+  }
+  const current = devices.find((d) => d.id === deviceId);
+  const select = h('select', { 'aria-label': 'Abspielgerät', onchange: (e: Event) => { deviceId = (e.target as HTMLSelectElement).value; renderRecord(); } },
+    ...devices.map((d) => h('option', { value: d.id, selected: d.id === deviceId, disabled: !!d.isRestricted },
+      `${d.name}${d.isRestricted ? ' (nicht steuerbar)' : ''}`)));
+  const picker = h('div', { className: 'device-picker', hidden: true },
+    h('div', { className: 'row' }, select, h('button', { className: 'ghost', onclick: reload }, 'Neu laden')),
+    devices.some((d) => d.isRestricted)
+      ? h('p', { className: 'quiet small' }, '„Nicht steuerbar“: Spotify erlaubt dort keine Fernsteuerung. Starte die Musik in der Spotify-App und nutze dann „Weiterhören“.')
+      : null);
+  return h('div', { className: 'device-line' },
+    h('p', { className: 'quiet' }, 'Spielt auf ', h('strong', {}, current?.name ?? '–'), ' ',
+      h('button', { className: 'link inline', onclick: () => { picker.hidden = !picker.hidden; } }, 'ändern')),
+    picker);
 }
 
 async function continueOn(sideIndex: number, uri: string) {
@@ -601,7 +618,7 @@ function renderPlaying() {
   if (!loaded) return;
   const { album } = loaded;
   disc = h('div', { className: 'disc' }, h('div', { className: 'label' }, album.imageUrl ? h('img', { src: album.imageUrl, alt: '' }) : null));
-  const albumLine = h('div', { className: 'now-album' }, h('h2', {}, album.name), h('p', { className: 'quiet' }, album.artists.join(', ')));
+  const albumLine = h('div', { className: 'now-album' }, h('h2', {}, displayAlbum(album.name)), h('p', { className: 'quiet' }, album.artists.join(', ')));
   letter = h('div', { className: 'side-letter', 'aria-live': 'polite' });
   sideOf = h('div', { className: 'side-of' });
   nowTitle = h('div', { className: 'now-title' });
@@ -614,6 +631,7 @@ function renderPlaying() {
     albumLine,
     h('div', { className: 'side-head' }, letter, h('div', {}, nowTitle, sideOf)),
     message, action, listBox,
+    h('p', { className: 'quiet small playing-device' }, 'Spielt auf ', h('strong', {}, devices.find((d) => d.id === deviceId)?.name ?? 'deinem Spotify-Gerät')),
   );
 }
 
@@ -653,7 +671,14 @@ function updatePlaying(s: PlayerSnapshot) {
       action.textContent = `Seite ${side?.label ?? ''} erneut auflegen`;
       break;
   }
-  listBox.replaceChildren(sideList(record, { nowSide: s.sideIndex, nowUri: s.currentUri, onPick: pickSide }));
+  listBox.replaceChildren(...([
+    record.sides.length > 1 ? h('div', { className: 'side-switch', role: 'group', 'aria-label': 'Seite wählen' },
+      ...record.sides.map((sd, i) => h('button', {
+        'aria-pressed': String(i === s.sideIndex), 'aria-label': `Seite ${sd.label} auflegen`, onclick: () => pickSide(i),
+      }, sd.label))) : null,
+    side ? h('ol', { className: 'tracks' }, ...side.tracks.map((t) =>
+      h('li', { className: t.uri === s.currentUri ? 'now' : '' }, h('span', {}, displayTitle(t.name)), h('span', {}, fmt(t.durationMs))))) : null,
+  ].filter(Boolean) as Node[]));
 }
 
 /** Eine bestimmte Seite auflegen, wie am Plattenspieler. Die laufende Seite wird nicht neu gestartet. */

@@ -202,3 +202,35 @@ details summary { min-height: 3rem; display: flex; align-items: center; cursor: 
 /* Diagnose-Seite */
 .log { white-space: pre-wrap; font-size: .85rem; background: #f4efe6; border: 1px solid var(--line); border-radius: .5rem; padding: .8rem; }
 .log .ok { color: #2f6b2f; } .log .err { color: #a3321f; }
+
+/* --- Aufgeräumt --- */
+.small { font-size: .9rem; }
+.album-head { align-items: start; margin-bottom: 1.25rem; }
+.album-head h2 { font-size: 1.7rem; }
+.album-head p { margin: .2rem 0 0; }
+.album-head .noimg { width: 5.5rem; height: 5.5rem; background: var(--line); border-radius: 2px; }
+.continue { margin: 0 0 1.5rem; }
+.continue p { margin: 0; }
+.hint { margin: 1rem 0 .25rem; }
+.sides { margin-top: 0; }
+.sides > li, .sides > li.pickable { border-radius: 0; margin: 0; padding: .8rem 0; }
+.sides > li.pickable:active { background: #0000000a; }
+.device-line { margin-top: 1.25rem; }
+.device-line > p { margin: 0; }
+.device-picker { margin-top: .6rem; }
+.link.inline { min-height: 0; padding: 0; font-size: inherit; }
+.disc-wrap { width: min(66vw, 18rem); }
+.now-album { margin-bottom: 1rem; }
+.now-album h2 { font-size: 1.6rem; }
+.side-head { justify-content: center; text-align: left; }
+.side-switch { display: flex; gap: .5rem; justify-content: center; margin: 1.5rem 0 .75rem; }
+.side-switch button {
+  width: 3rem; height: 3rem; border-radius: 50%; border: 1px solid var(--line); background: transparent;
+  font-family: var(--display); font-weight: 800; font-size: 1.5rem; line-height: 1;
+}
+.side-switch button[aria-pressed=true] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.tracks { list-style: none; padding: 0; margin: 0; }
+.tracks li { display: flex; justify-content: space-between; gap: 1rem; padding: .3rem 0; }
+.tracks li span:last-child { color: var(--dust); font-variant-numeric: tabular-nums; }
+.tracks li.now { color: var(--label); font-weight: 600; }
+.playing-device { text-align: center; margin-top: 1.5rem; }
