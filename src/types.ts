@@ -28,6 +28,7 @@ export interface PlaybackState {
   isPlaying: boolean;
   itemUri: string | null;
   itemName?: string | null;
+  itemDurationMs?: number | null;
   progressMs: number;
   deviceId: string | null;
   /** Album des laufenden Titels (null bei Podcasts o. Ä.). */

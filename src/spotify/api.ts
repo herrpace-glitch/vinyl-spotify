@@ -38,7 +38,8 @@ export async function searchAlbums(q: string): Promise<SpotifyAlbum[]> {
 
 export async function getAlbumTracks(albumId: string): Promise<SpotifyTrack[]> {
   const tracks: SpotifyTrack[] = [];
-  let path: string | null = `albums/${albumId}/tracks?limit=50`;
+  // market=from_token: die Titel-IDs, die in deinem Land tatsächlich gespielt werden
+  let path: string | null = `albums/${albumId}/tracks?limit=50&market=from_token`;
   while (path) {
     const res = await check(await spotifyFetch(path), 'Titel laden');
     const data: any = await res.json();
@@ -90,6 +91,7 @@ export async function getPlaybackState(): Promise<PlaybackState | null> {
     isPlaying: !!data.is_playing,
     itemUri: data.item?.uri ?? null,
     itemName: data.item?.name ?? null,
+    itemDurationMs: data.item?.duration_ms ?? null,
     progressMs: data.progress_ms ?? 0,
     deviceId: data.device?.id ?? null,
     album: a ? {

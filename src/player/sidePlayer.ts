@@ -1,4 +1,5 @@
-import type { PlaybackState, VinylRecord } from '../types';
+import type { PlaybackState, VinylRecord, Side } from '../types';
+import { normalizeTitle } from '../record/match';
 
 export interface PlayerApi {
   playUris(uris: string[], deviceId: string): Promise<void>;
@@ -24,7 +25,8 @@ interface Options {
 }
 
 const END_PROGRESS_MS = 1500;
-const START_GRACE_POLLS = 6; // ~15 s, bis der erste Titel der Seite sichtbar sein muss
+const START_GRACE_POLLS = 10; // ~25 s fremde Wiedergabe, bis wir melden, dass die Seite nicht startet
+const START_MAX_POLLS = 24;   // ~60 s insgesamt warten, auch wenn der Lautsprecher langsam aufwacht
 const MAX_POLL_ERRORS = 3;
 
 /**
@@ -43,6 +45,7 @@ export class SidePlayer {
   private sawSideTrack = false;
   private sawLastTrack = false;
   private pollsSinceStart = 0;
+  private foreignPlayingPolls = 0;
   private pollErrors = 0;
 
   private readonly pollMs: number;
@@ -90,6 +93,7 @@ export class SidePlayer {
     this.sawSideTrack = false;
     this.sawLastTrack = false;
     this.pollsSinceStart = 0;
+    this.foreignPlayingPolls = 0;
     this.pollErrors = 0;
     this.emit({ status: 'playing', sideIndex: index, currentUri: null });
     this.schedule();
@@ -115,6 +119,7 @@ export class SidePlayer {
     this.sawSideTrack = true;
     this.sawLastTrack = currentUri === uris[uris.length - 1];
     this.pollsSinceStart = 0;
+    this.foreignPlayingPolls = 0;
     this.pollErrors = 0;
     this.emit({ status: 'playing', sideIndex: index, currentUri });
     this.schedule();
@@ -168,7 +173,7 @@ export class SidePlayer {
     const side = this.record.sides[this.snap.sideIndex];
     const uris = side.tracks.map((t) => t.uri);
     const lastUri = uris[uris.length - 1];
-    const uri = state?.itemUri ?? null;
+    const uri = resolveUri(side, state);
     const inSide = uri !== null && uris.includes(uri);
 
     if (inSide && state!.isPlaying) this.sawSideTrack = true;
@@ -180,7 +185,8 @@ export class SidePlayer {
         await this.api.pause().catch(() => {});
         return this.endSide(null);
       }
-      if (this.pollsSinceStart >= START_GRACE_POLLS) {
+      if (state!.isPlaying) this.foreignPlayingPolls++;
+      if (this.foreignPlayingPolls >= START_GRACE_POLLS || this.pollsSinceStart >= START_MAX_POLLS) {
         this.emit({ ...this.snap, status: 'error', message: 'Die Seite ist nicht gestartet. Läuft Spotify auf dem gewählten Gerät?' });
         return;
       }
@@ -212,4 +218,18 @@ function errorText(e: unknown): string {
   if (reason === 'PREMIUM_REQUIRED') return 'Dafür braucht Spotify ein Premium-Konto.';
   if ((e as { status?: number })?.status === 429) return 'Spotify bremst gerade zu viele Anfragen dieser App. Bitte ein, zwei Minuten warten.';
   return e instanceof Error ? e.message : String(e);
+}
+
+/**
+ * URI des laufenden Titels aus Sicht der Seite. Meldet Spotify eine andere ID (z. B. Länderversion),
+ * zählt ein Titel der Seite mit gleichem Namen und fast gleicher Länge.
+ */
+function resolveUri(side: Side, state: PlaybackState | null): string | null {
+  const uri = state?.itemUri ?? null;
+  if (!uri || side.tracks.some((t) => t.uri === uri)) return uri;
+  const name = state?.itemName ? normalizeTitle(state.itemName) : '';
+  if (!name) return uri;
+  const match = side.tracks.find((t) => normalizeTitle(t.name) === name
+    && (state?.itemDurationMs == null || Math.abs(t.durationMs - state.itemDurationMs) < 3000));
+  return match ? match.uri : uri;
 }

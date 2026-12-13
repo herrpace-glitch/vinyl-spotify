@@ -18,6 +18,7 @@ describe('spotify api', () => {
     const tracks = await getAlbumTracks('X');
     expect(tracks).toHaveLength(62);
     expect(tracks[61].uri).toBe('spotify:track:61');
+    expect(sf.mock.calls[0][0]).toBe('albums/X/tracks?limit=50&market=from_token');
     expect(sf.mock.calls[1][0]).toBe('albums/X/tracks?offset=50&limit=50');
   });
 

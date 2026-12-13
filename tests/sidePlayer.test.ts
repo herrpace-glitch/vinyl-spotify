@@ -97,6 +97,26 @@ describe('SidePlayer', () => {
     expect(g.last().status).toBe('sideEnded');
   });
 
+  it('erkennt einen Titel der Seite auch an Name und Länge, wenn Spotify eine andere ID meldet', async () => {
+    await h.poll({ ...h.st('u:a2-de'), itemName: 'a2', itemDurationMs: 1000 });
+    expect(h.api.pause).not.toHaveBeenCalled();
+    expect(h.last()).toMatchObject({ status: 'playing', currentUri: 'u:a2' });
+    await h.poll({ ...h.st('u:fremd'), itemName: 'Autoplay', itemDurationMs: 200_000 });
+    expect(h.last().status).toBe('sideEnded');
+  });
+
+  it('wartet geduldig, solange der alte Titel pausiert ist (Lautsprecher wacht auf)', async () => {
+    for (let i = 0; i < 12; i++) await h.poll(h.st('u:alt', false, 30_000));
+    expect(h.last().status).toBe('playing');
+  });
+
+  it('meldet erst nach ~25 s fremder Wiedergabe, dass die Seite nicht startet', async () => {
+    for (let i = 0; i < 9; i++) await h.poll(h.st('u:alt'));
+    expect(h.last().status).toBe('playing');
+    await h.poll(h.st('u:alt'));
+    expect(h.last().status).toBe('error');
+  });
+
   it('flip spielt die nächste Seite, nach der letzten ist die Platte zu Ende', async () => {
     await h.player.flip();
     expect(h.api.playUris).toHaveBeenLastCalledWith(['u:b1', 'u:b2'], 'D');
