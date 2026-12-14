@@ -2,7 +2,7 @@ import type { PlaybackState, VinylRecord, Side } from '../types';
 import { findTrackUri } from '../record/findTrack';
 
 export interface PlayerApi {
-  playUris(uris: string[], deviceId: string): Promise<void>;
+  playUris(uris: string[], deviceId: string, from?: { offsetUri?: string; positionMs?: number }): Promise<void>;
   pause(): Promise<void>;
   setShuffle(on: boolean, deviceId: string): Promise<void>;
   setRepeat(mode: 'off', deviceId: string): Promise<void>;
@@ -46,6 +46,7 @@ export class SidePlayer {
   private sawLastTrack = false;
   private pollsSinceStart = 0;
   private foreignPlayingPolls = 0;
+  private lastProgressMs = 0;
   private pollErrors = 0;
 
   private readonly pollMs: number;
@@ -92,6 +93,7 @@ export class SidePlayer {
     if (gen !== this.generation) return;
     this.sawSideTrack = false;
     this.sawLastTrack = false;
+    this.lastProgressMs = 0;
     this.pollsSinceStart = 0;
     this.foreignPlayingPolls = 0;
     this.pollErrors = 0;
@@ -122,6 +124,44 @@ export class SidePlayer {
     this.foreignPlayingPolls = 0;
     this.pollErrors = 0;
     this.emit({ status: 'playing', sideIndex: index, currentUri });
+    this.schedule();
+  }
+
+  /** Pause the side (tap on the record). Keeps watching, so resuming in Spotify is noticed too. */
+  async pause(): Promise<void> {
+    try {
+      await this.api.pause();
+      this.emit({ ...this.snap, status: 'paused', message: undefined });
+    } catch (e) {
+      this.emit({ ...this.snap, status: 'error', message: errorText(e) });
+    }
+  }
+
+  /**
+   * Resume the side on the chosen speaker, at the same track and spot.
+   * Works even if Spotify moved on elsewhere in the meantime, because the side is put on again.
+   */
+  async resume(): Promise<void> {
+    if (!this.record) return;
+    const index = this.snap.sideIndex;
+    const side = this.record.sides[index];
+    const uri = this.snap.currentUri;
+    if (!side || !uri || !side.tracks.some((t) => t.uri === uri)) return this.playSide(index);
+    this.stop();
+    const gen = this.generation;
+    try {
+      await this.api.playUris(side.tracks.map((t) => t.uri), this.deviceId, { offsetUri: uri, positionMs: this.lastProgressMs });
+    } catch (e) {
+      this.emit({ ...this.snap, status: 'error', message: errorText(e) });
+      return;
+    }
+    if (gen !== this.generation) return;
+    this.sawSideTrack = true;
+    this.sawLastTrack = uri === side.tracks[side.tracks.length - 1].uri;
+    this.pollsSinceStart = 0;
+    this.foreignPlayingPolls = 0;
+    this.pollErrors = 0;
+    this.emit({ ...this.snap, status: 'playing', message: undefined });
     this.schedule();
   }
 
@@ -176,6 +216,7 @@ export class SidePlayer {
     const uri = resolveUri(side, state);
     const inSide = uri !== null && uris.includes(uri);
 
+    if (inSide) this.lastProgressMs = state!.progressMs;
     if (inSide && state!.isPlaying) this.sawSideTrack = true;
     if (uri === lastUri && state!.isPlaying) this.sawLastTrack = true;
 

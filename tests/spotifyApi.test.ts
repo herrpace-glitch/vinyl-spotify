@@ -63,6 +63,12 @@ describe('spotify api', () => {
     expect(JSON.parse(String(sf.mock.calls[0][1]!.body))).toEqual({ uris: ['spotify:track:1', 'spotify:track:2'] });
   });
 
+  it('playUris can resume at a track and position', async () => {
+    sf.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await playUris(['u1', 'u2'], 'DEV', { offsetUri: 'u2', positionMs: 1234 });
+    expect(JSON.parse(String(sf.mock.calls[0][1]!.body))).toEqual({ uris: ['u1', 'u2'], offset: { uri: 'u2' }, position_ms: 1234 });
+  });
+
   it('wirft SpotifyError mit reason NO_ACTIVE_DEVICE', async () => {
     sf.mockResolvedValueOnce(json({ error: { status: 404, message: 'Player command failed', reason: 'NO_ACTIVE_DEVICE' } }, 404));
     const err = await playUris(['x'], 'DEV').catch((e) => e);

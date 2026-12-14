@@ -632,7 +632,9 @@ let listBox: HTMLElement;
 function renderPlaying() {
   if (!loaded) return;
   const { album } = loaded;
-  disc = h('div', { className: 'disc' }, h('div', { className: 'label' }, album.imageUrl ? h('img', { src: album.imageUrl, alt: '' }) : null));
+  disc = h('button', { className: 'disc', 'aria-label': 'Pause or play', onclick: onDiscTap },
+    h('div', { className: 'label' }, album.imageUrl ? h('img', { src: album.imageUrl, alt: '' }) : null),
+    h('span', { className: 'play-hint', 'aria-hidden': 'true' }, '▶'));
   const albumLine = h('div', { className: 'now-album' }, h('h2', {}, album.name), h('p', { className: 'quiet' }, album.artists.join(', ')));
   letter = h('div', { className: 'side-letter', 'aria-live': 'polite' });
   sideOf = h('div', { className: 'side-of' });
@@ -658,6 +660,8 @@ function updatePlaying(s: PlayerSnapshot) {
   const track = side?.tracks.find((t) => t.uri === s.currentUri);
   nowTitle.textContent = track ? displayTitle(track.name) : '';
   disc.classList.toggle('spinning', s.status === 'playing');
+  disc.classList.toggle('paused', s.status === 'paused' || s.status === 'error');
+  disc.setAttribute('aria-label', s.status === 'playing' ? 'Pause' : 'Play');
   message.className = s.status === 'error' ? 'error' : 'quiet';
 
   const next = record.sides[s.sideIndex + 1];
@@ -669,7 +673,7 @@ function updatePlaying(s: PlayerSnapshot) {
       action.hidden = true;
       break;
     case 'paused':
-      message.textContent = s.message ?? 'Paused. Resume in Spotify.';
+      message.textContent = s.message ?? 'Paused. Tap the record to play.';
       action.hidden = true;
       break;
     case 'sideEnded':
@@ -700,6 +704,15 @@ function flipAnimation() {
   disc.classList.remove('flipping');
   void disc.offsetWidth; // restart the animation
   disc.classList.add('flipping');
+}
+
+/** Tap on the record: pause while playing, play when paused, flip when the side is over. */
+async function onDiscTap() {
+  const s = player.snapshot;
+  if (s.status === 'playing') return player.pause();
+  if (s.status === 'paused') return player.resume();
+  if (s.status === 'error') return player.resume();
+  if (s.status === 'sideEnded') return onAction();
 }
 
 async function onAction() {

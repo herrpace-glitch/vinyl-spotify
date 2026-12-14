@@ -117,6 +117,26 @@ describe('SidePlayer', () => {
     expect(h.last().status).toBe('error');
   });
 
+  it('pause stops Spotify and shows paused', async () => {
+    await h.poll(h.st('u:a2', true, 42_000));
+    await h.player.pause();
+    expect(h.api.pause).toHaveBeenCalled();
+    expect(h.last().status).toBe('paused');
+  });
+
+  it('resume continues the same track at the same spot, on the chosen speaker', async () => {
+    await h.poll(h.st('u:a2', true, 42_000));
+    await h.player.pause();
+    await h.player.resume();
+    expect(h.api.playUris).toHaveBeenLastCalledWith(['u:a1', 'u:a2', 'u:a3'], 'D', { offsetUri: 'u:a2', positionMs: 42_000 });
+    expect(h.last().status).toBe('playing');
+  });
+
+  it('resume with nothing played yet starts the side from the top', async () => {
+    await h.player.resume();
+    expect(h.api.playUris).toHaveBeenLastCalledWith(['u:a1', 'u:a2', 'u:a3'], 'D');
+  });
+
   it('flip spielt die nächste Seite, nach der letzten ist die Platte zu Ende', async () => {
     await h.player.flip();
     expect(h.api.playUris).toHaveBeenLastCalledWith(['u:b1', 'u:b2'], 'D');

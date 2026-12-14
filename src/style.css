@@ -145,7 +145,16 @@ input[type=search], input[type=text], select {
 .label::after { /* Mittelloch */
   content: ''; position: absolute; width: 7%; aspect-ratio: 1; border-radius: 50%; background: var(--bg);
 }
-.spinning .label { animation: spin 1.8s linear infinite; }
+/* The label always has its spin; it only runs while playing, so pausing stops it where it is. */
+.label { animation: spin 1.8s linear infinite; animation-play-state: paused; }
+.spinning .label { animation-play-state: running; }
+button.disc { display: block; width: 100%; padding: 0; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.play-hint {
+  position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
+  color: var(--bg); font-size: 2.2rem; opacity: 0; transition: opacity .2s;
+  text-shadow: 0 1px 6px #0009;
+}
+.disc.paused .play-hint { opacity: 1; }
 .disc.flipping { animation: flip .9s cubic-bezier(.6, 0, .2, 1); }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes flip { 50% { transform: rotateY(90deg) scale(.92); } to { transform: rotateY(0); } }
@@ -195,7 +204,7 @@ details summary { min-height: 3rem; display: flex; align-items: center; cursor: 
 
 @media (prefers-reduced-motion: reduce) {
   .crate-cover { transition: none; }
-  .spinning .label { animation: none; }
+  .label { animation: none; }
   .disc.flipping { animation: none; }
 }
 

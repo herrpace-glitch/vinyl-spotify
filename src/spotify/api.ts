@@ -59,10 +59,16 @@ export async function getDevices(): Promise<Device[]> {
     .map((d: any): Device => ({ id: d.id, name: d.name, type: d.type, isActive: !!d.is_active, isRestricted: !!d.is_restricted }));
 }
 
-export async function playUris(uris: string[], deviceId: string): Promise<void> {
+export interface PlayFrom { offsetUri?: string; positionMs?: number }
+
+/** Plays these tracks on a device. With `from`, starts at that track and position (used to resume). */
+export async function playUris(uris: string[], deviceId: string, from?: PlayFrom): Promise<void> {
+  const body: Record<string, unknown> = { uris };
+  if (from?.offsetUri) body.offset = { uri: from.offsetUri };
+  if (from?.positionMs != null) body.position_ms = Math.max(0, Math.floor(from.positionMs));
   await check(await spotifyFetch(`me/player/play?device_id=${encodeURIComponent(deviceId)}`, {
     method: 'PUT',
-    body: JSON.stringify({ uris }),
+    body: JSON.stringify(body),
   }), 'Play');
 }
 
