@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('../src/spotify/http', () => ({ spotifyFetch: vi.fn() }));
 
 import { spotifyFetch } from '../src/spotify/http';
-import { getAlbumTracks, getPlaybackState, playUris, getDevices, SpotifyError } from '../src/spotify/api';
+import { getAlbumTracks, getPlaybackState, playUris, getDevices, transferPlayback, SpotifyError } from '../src/spotify/api';
 
 const sf = vi.mocked(spotifyFetch);
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
@@ -28,6 +28,14 @@ describe('spotify api', () => {
       { id: null, name: 'Ohne ID', type: 'Speaker', is_active: false, is_restricted: false },
     ] }));
     expect(await getDevices()).toEqual([{ id: 'A', name: 'Box', type: 'Speaker', isActive: false, isRestricted: true }]);
+  });
+
+  it('transferPlayback moves playback to the chosen speaker', async () => {
+    sf.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await transferPlayback('SPK', true);
+    expect(sf.mock.calls[0][0]).toBe('me/player');
+    expect(sf.mock.calls[0][1]).toMatchObject({ method: 'PUT' });
+    expect(JSON.parse(String(sf.mock.calls[0][1]!.body))).toEqual({ device_ids: ['SPK'], play: true });
   });
 
   it('getPlaybackState bei 204 → null', async () => {

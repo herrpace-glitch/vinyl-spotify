@@ -112,6 +112,6 @@ describe('Anmeldecode (Übertragung in die Home-Bildschirm-App)', () => {
 describe('Verifier', () => {
   beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
   it('fehlender Verifier → verständlicher Fehler', async () => {
-    await expect(handleRedirect(new URL('https://x.test/?code=C'))).rejects.toThrow(/anderen Fenster/);
+    await expect(handleRedirect(new URL('https://x.test/?code=C'))).rejects.toThrow(/another window/);
   });
 });

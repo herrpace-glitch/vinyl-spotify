@@ -76,7 +76,7 @@ export class SidePlayer {
   setDevice(deviceId: string): void { this.deviceId = deviceId; }
 
   async playSide(index: number): Promise<void> {
-    if (!this.record) throw new Error('Keine Platte geladen');
+    if (!this.record) throw new Error('No record loaded');
     const side = this.record.sides[index];
     if (!side) return this.finishRecord();
     this.stop();
@@ -104,7 +104,7 @@ export class SidePlayer {
    * Spielt Spotify danach in die nächste Seite weiter, hält die App dort an.
    */
   async attach(index: number, currentUri: string): Promise<void> {
-    if (!this.record?.sides[index]) throw new Error('Seite nicht gefunden');
+    if (!this.record?.sides[index]) throw new Error('Side not found');
     this.stop();
     const gen = this.generation;
     try {
@@ -187,7 +187,7 @@ export class SidePlayer {
       }
       if (state!.isPlaying) this.foreignPlayingPolls++;
       if (this.foreignPlayingPolls >= START_GRACE_POLLS || this.pollsSinceStart >= START_MAX_POLLS) {
-        this.emit({ ...this.snap, status: 'error', message: 'Die Seite ist nicht gestartet. Läuft Spotify auf dem gewählten Gerät?' });
+        this.emit({ ...this.snap, status: 'error', message: 'The side didn’t start. Is Spotify open on the chosen speaker?' });
         return;
       }
       return this.schedule();
@@ -198,7 +198,7 @@ export class SidePlayer {
     if (uri === lastUri && stoppedAtStart && this.sawSideTrack) return this.endSide(uri);
 
     if (state === null) {
-      this.emit({ ...this.snap, status: 'paused', message: 'Kein aktives Spotify-Gerät.' });
+      this.emit({ ...this.snap, status: 'paused', message: 'No active Spotify speaker.' });
     } else {
       this.emit({ ...this.snap, status: state.isPlaying ? 'playing' : 'paused', currentUri: uri, message: undefined });
     }
@@ -214,9 +214,9 @@ export class SidePlayer {
 
 function errorText(e: unknown): string {
   const reason = (e as { reason?: string })?.reason;
-  if (reason === 'NO_ACTIVE_DEVICE') return 'Kein aktives Spotify-Gerät. Öffne Spotify auf einem Gerät.';
-  if (reason === 'PREMIUM_REQUIRED') return 'Dafür braucht Spotify ein Premium-Konto.';
-  if ((e as { status?: number })?.status === 429) return 'Spotify bremst gerade zu viele Anfragen dieser App. Bitte ein, zwei Minuten warten.';
+  if (reason === 'NO_ACTIVE_DEVICE') return 'No active Spotify speaker. Open Spotify on a device.';
+  if (reason === 'PREMIUM_REQUIRED') return 'This needs Spotify Premium.';
+  if ((e as { status?: number })?.status === 429) return 'Spotify is slowing this app down. Wait a minute or two.';
   return e instanceof Error ? e.message : String(e);
 }
 

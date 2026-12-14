@@ -10,21 +10,21 @@ export class SpotifyError extends Error {
 async function check(res: Response, what: string): Promise<Response> {
   if (res.ok) return res;
   let reason = '';
-  let message = `${what} fehlgeschlagen (${res.status})`;
+  let message = `${what} failed (${res.status})`;
   try {
     const body = await res.json();
     reason = body?.error?.reason ?? '';
     if (body?.error?.message) message += `: ${body.error.message}`;
   } catch { /* kein JSON */ }
   if (res.status === 403 && /not registered|developer dashboard/i.test(message)) {
-    message = 'Dein Spotify-Konto ist für diese Spotify-App nicht freigeschaltet. Bitte den Betreiber, dich freizuschalten, oder trag unter Einstellungen deine eigene Client ID ein.';
+    message = 'Your Spotify account isn’t added to this Spotify app. Ask the owner to add you, or set up your own Spotify app in Settings.';
     reason = 'USER_NOT_REGISTERED';
   }
   throw new SpotifyError(res.status, reason, message);
 }
 
 export async function searchAlbums(q: string): Promise<SpotifyAlbum[]> {
-  const res = await check(await spotifyFetch(`search?type=album&limit=10&q=${encodeURIComponent(q)}`), 'Suche');
+  const res = await check(await spotifyFetch(`search?type=album&limit=10&q=${encodeURIComponent(q)}`), 'Search');
   const data = await res.json();
   return (data.albums?.items ?? []).map((a: any): SpotifyAlbum => ({
     id: a.id,
@@ -41,7 +41,7 @@ export async function getAlbumTracks(albumId: string): Promise<SpotifyTrack[]> {
   // market=from_token: die Titel-IDs, die in deinem Land tatsächlich gespielt werden
   let path: string | null = `albums/${albumId}/tracks?limit=50&market=from_token`;
   while (path) {
-    const res = await check(await spotifyFetch(path), 'Titel laden');
+    const res = await check(await spotifyFetch(path), 'Loading tracks');
     const data: any = await res.json();
     for (const t of data.items ?? []) {
       tracks.push({ uri: t.uri, name: t.name, durationMs: t.duration_ms, discNumber: t.disc_number, trackNumber: t.track_number });
@@ -52,7 +52,7 @@ export async function getAlbumTracks(albumId: string): Promise<SpotifyTrack[]> {
 }
 
 export async function getDevices(): Promise<Device[]> {
-  const res = await check(await spotifyFetch('me/player/devices'), 'Geräte laden');
+  const res = await check(await spotifyFetch('me/player/devices'), 'Loading speakers');
   const data = await res.json();
   return (data.devices ?? [])
     .filter((d: any) => d.id)
@@ -63,22 +63,22 @@ export async function playUris(uris: string[], deviceId: string): Promise<void> 
   await check(await spotifyFetch(`me/player/play?device_id=${encodeURIComponent(deviceId)}`, {
     method: 'PUT',
     body: JSON.stringify({ uris }),
-  }), 'Abspielen');
+  }), 'Play');
 }
 
 export async function pause(): Promise<void> {
   const res = await spotifyFetch('me/player/pause', { method: 'PUT' });
   // 403 = schon pausiert; das ist für uns in Ordnung.
   if (res.status === 403) return;
-  await check(res, 'Pausieren');
+  await check(res, 'Pause');
 }
 
 export async function setShuffle(on: boolean, deviceId: string): Promise<void> {
-  await check(await spotifyFetch(`me/player/shuffle?state=${on}&device_id=${encodeURIComponent(deviceId)}`, { method: 'PUT' }), 'Zufallswiedergabe');
+  await check(await spotifyFetch(`me/player/shuffle?state=${on}&device_id=${encodeURIComponent(deviceId)}`, { method: 'PUT' }), 'Shuffle');
 }
 
 export async function setRepeat(mode: 'off', deviceId: string): Promise<void> {
-  await check(await spotifyFetch(`me/player/repeat?state=${mode}&device_id=${encodeURIComponent(deviceId)}`, { method: 'PUT' }), 'Wiederholen');
+  await check(await spotifyFetch(`me/player/repeat?state=${mode}&device_id=${encodeURIComponent(deviceId)}`, { method: 'PUT' }), 'Repeat');
 }
 
 export async function getPlaybackState(): Promise<PlaybackState | null> {
@@ -103,4 +103,12 @@ export async function getPlaybackState(): Promise<PlaybackState | null> {
       year: String(a.release_date ?? '').slice(0, 4),
     } : null,
   };
+}
+
+/** Moves playback to another device. play=true keeps the music going there. */
+export async function transferPlayback(deviceId: string, play: boolean): Promise<void> {
+  await check(await spotifyFetch('me/player', {
+    method: 'PUT',
+    body: JSON.stringify({ device_ids: [deviceId], play }),
+  }), 'Switch speaker');
 }

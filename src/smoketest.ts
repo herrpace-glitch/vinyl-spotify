@@ -21,10 +21,10 @@ export async function runSmoketest(root: HTMLElement) {
     write(`${label}: ${res.status} ${body.slice(0, 400)}`, res.ok ? 'ok' : 'err');
   };
 
-  root.replaceChildren(el('h1', {}, 'Spotify on Vinyl: Diagnose'));
+  root.replaceChildren(el('h1', {}, 'Spotify on Vinyl: Diagnostics'));
 
   if (!clientId()) {
-    root.append(el('p', { className: 'err' }, 'Keine Spotify Client ID. Trag sie auf der Startseite ein.'));
+    root.append(el('p', { className: 'err' }, 'No Spotify Client ID. Set it up on the start page.'));
     return;
   }
 
@@ -38,8 +38,8 @@ export async function runSmoketest(root: HTMLElement) {
 
   if (!isLoggedIn()) {
     root.append(
-      el('p', {}, 'Schritt 1: Bei Spotify anmelden.'),
-      el('button', { onclick: () => startLogin() }, 'Mit Spotify anmelden'),
+      el('p', {}, 'Step 1: sign in with Spotify.'),
+      el('button', { onclick: () => startLogin() }, 'Sign in with Spotify'),
     );
     return;
   }
@@ -50,14 +50,14 @@ export async function runSmoketest(root: HTMLElement) {
   const loadDevices = async () => {
     deviceList.replaceChildren();
     const res = await spotifyFetch('me/player/devices');
-    if (!res.ok) return writeResponse('Geräte', res);
+    if (!res.ok) return writeResponse('Speakers', res);
     const { devices } = (await res.json()) as { devices: DeviceJson[] };
-    write(`Geräte gefunden: ${devices.length}`, devices.length ? 'ok' : 'err');
+    write(`Speakers found: ${devices.length}`, devices.length ? 'ok' : 'err');
     if (!devices.length) {
-      deviceList.append(el('li', {}, 'Kein Gerät gefunden. Öffne Spotify auf Handy, Rechner oder Lautsprecher und tippe „Geräte neu laden“.'));
+      deviceList.append(el('li', {}, 'No speaker found. Open Spotify on a phone, computer or speaker and tap “Reload speakers”.'));
     }
     for (const d of devices) {
-      const label = `${d.name} (${d.type})${d.is_active ? ' · aktiv' : ''}${d.is_restricted ? ' · eingeschränkt' : ''}`;
+      const label = `${d.name} (${d.type})${d.is_active ? ' (active)' : ''}${d.is_restricted ? ' (restricted)' : ''}`;
       deviceList.append(el('li', {},
         el('button', { disabled: !d.id, onclick: () => playOn(d.id!, d.name) }, `▶ ${label}`),
       ));
@@ -67,11 +67,11 @@ export async function runSmoketest(root: HTMLElement) {
   const findTrack = async () => {
     if (trackUri) return trackUri;
     const res = await spotifyFetch(`search?type=track&limit=1&q=${encodeURIComponent('Here Comes the Sun')}`);
-    if (!res.ok) { await writeResponse('Suche', res); return null; }
+    if (!res.ok) { await writeResponse('Search', res); return null; }
     const data = await res.json();
     const item = data.tracks?.items?.[0];
-    if (!item) { write('Suche: kein Treffer', 'err'); return null; }
-    write(`Testtitel: ${item.name} – ${item.artists?.[0]?.name}`, 'ok');
+    if (!item) { write('Search: no result', 'err'); return null; }
+    write(`Test track: ${item.name} by ${item.artists?.[0]?.name}`, 'ok');
     trackUri = item.uri as string;
     return trackUri;
   };
@@ -83,17 +83,17 @@ export async function runSmoketest(root: HTMLElement) {
       method: 'PUT',
       body: JSON.stringify({ uris: [uri] }),
     });
-    if (res.ok) write(`Läuft auf „${name}“? Wenn ja: Test bestanden ✔`, 'ok');
-    else await writeResponse(`Abspielen auf „${name}“`, res);
+    if (res.ok) write(`Playing on “${name}”? Then the test passed ✔`, 'ok');
+    else await writeResponse(`Play on “${name}”`, res);
   };
 
   root.append(
-    el('p', { className: 'ok' }, 'Angemeldet.'),
-    el('p', {}, 'Schritt 2: Gerät wählen. Der Testtitel startet dort.'),
+    el('p', { className: 'ok' }, 'Signed in.'),
+    el('p', {}, 'Step 2: pick a speaker. The test track starts there.'),
     deviceList,
-    el('button', { onclick: loadDevices }, 'Geräte neu laden'),
-    el('button', { onclick: () => { logout(); location.reload(); } }, 'Abmelden'),
-    el('h2', {}, 'Protokoll'),
+    el('button', { onclick: loadDevices }, 'Reload speakers'),
+    el('button', { onclick: () => { logout(); location.reload(); } }, 'Sign out'),
+    el('h2', {}, 'Log'),
     log,
   );
   await loadDevices();

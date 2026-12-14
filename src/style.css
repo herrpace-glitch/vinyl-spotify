@@ -209,3 +209,23 @@ details summary { min-height: 3rem; display: flex; align-items: center; cursor: 
 .nav-link { background: none; border: 0; padding: .35rem 0; min-height: 2.25rem; color: var(--dust); font-size: .95rem; }
 .nav-link[aria-current=page] { color: var(--ink); text-decoration: underline; text-underline-offset: .25em; }
 .settings { margin-top: .5rem; }
+
+/* Settings: calm rows, details only when opened */
+.speaker { margin-bottom: 1.5rem; }
+.speaker h2 { font-size: 1.4rem; margin-bottom: .6rem; }
+.speaker p { margin: .5rem 0 0; }
+details.row-item { margin: 0; border-top: 1px solid var(--line); color: var(--ink); }
+details.row-item:last-of-type { border-bottom: 1px solid var(--line); }
+details.row-item > summary {
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+  min-height: 3.5rem; list-style: none; cursor: pointer; font-weight: 600;
+}
+details.row-item > summary::-webkit-details-marker { display: none; }
+details.row-item > summary::after { content: '+'; color: var(--dust); font-weight: 400; font-size: 1.3rem; }
+details.row-item[open] > summary::after { content: '–'; }
+details.row-item .status { margin-left: auto; color: var(--dust); font-weight: 400; }
+details.row-item > :not(summary) { margin-bottom: .75rem; }
+.tip { margin-top: 1.5rem; }
+.end-links { justify-content: space-between; align-items: center; }
+.end-links .link { display: inline-flex; align-items: center; }
+.links { display: flex; gap: 1.5rem; }

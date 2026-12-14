@@ -45,10 +45,10 @@ export async function loadSavedAlbums(onPage?: (soFar: SpotifyAlbum[]) => void):
   while (path) {
     const res = await spotifyFetch(path, { noRetry: true });
     if (res.status === 401 || res.status === 403) {
-      throw new SpotifyError(res.status, 'SCOPE', 'Für deine Plattenkiste braucht die App einmal eine neue Anmeldung.');
+      throw new SpotifyError(res.status, 'SCOPE', 'Your crate needs one more sign-in.');
     }
     if (res.status === 429 && cache.length) return cache;
-    if (!res.ok) throw new SpotifyError(res.status, '', `Bibliothek laden fehlgeschlagen (${res.status})`);
+    if (!res.ok) throw new SpotifyError(res.status, '', `Loading your library failed (${res.status})`);
     const data: any = await res.json();
     total = Number(data.total ?? 0);
     const page = (data.items ?? []).filter((i: any) => i.album).map((i: any) => toAlbum(i.album));
@@ -84,4 +84,16 @@ export function blindPick<T>(items: T[], current: number, rand: () => number = M
   let i = Math.floor(rand() * (items.length - 1));
   if (i >= current) i++;
   return i;
+}
+
+/**
+ * The crate: 3 of the last 5 records you played, then 2 random picks from your library.
+ * If you haven't played enough yet, random picks fill the gap. Always up to 5, no duplicates.
+ */
+export function crateSelection(library: SpotifyAlbum[], recent: SpotifyAlbum[], rand: () => number = Math.random): SpotifyAlbum[] {
+  const shuffle = <T>(xs: T[]) => xs.map((x) => [rand(), x] as const).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
+  const picked = shuffle(recent.slice(0, 5)).slice(0, 3);
+  const taken = new Set(picked.map((a) => a.id));
+  const randomPool = shuffle(library.filter((a) => !taken.has(a.id)));
+  return [...picked, ...randomPool.slice(0, 5 - picked.length)];
 }

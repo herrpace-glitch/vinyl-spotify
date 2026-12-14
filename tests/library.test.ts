@@ -86,3 +86,30 @@ describe('Stapel', () => {
     expect(getStack()[0].id).toBe('n19');
   });
 });
+
+import { crateSelection } from '../src/library/crate';
+describe('crateSelection', () => {
+  const lib = Array.from({ length: 20 }, (_, i) => al(`lib${i}`));
+  const recent = ['r1', 'r2', 'r3', 'r4', 'r5', 'r6'].map(al);
+
+  it('3 of the last 5 played, then 2 random from the library', () => {
+    const crate = crateSelection(lib, recent);
+    expect(crate).toHaveLength(5);
+    expect(crate.slice(0, 3).every((a) => ['r1', 'r2', 'r3', 'r4', 'r5'].includes(a.id))).toBe(true);
+    expect(crate.slice(3).every((a) => a.id.startsWith('lib'))).toBe(true);
+  });
+
+  it('no history yet → 5 random', () => {
+    expect(crateSelection(lib, []).every((a) => a.id.startsWith('lib'))).toBe(true);
+    expect(crateSelection(lib, [])).toHaveLength(5);
+  });
+
+  it('a recent record that is also in the library is not picked twice', () => {
+    const ids = crateSelection([al('r1'), al('x'), al('y')], [al('r1')]).map((a) => a.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('small library → as many as there are', () => {
+    expect(crateSelection([al('a')], [])).toHaveLength(1);
+  });
+});

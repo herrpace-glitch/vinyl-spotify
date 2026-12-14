@@ -48,7 +48,7 @@ function saveFromResponse(data: { access_token: string; expires_in: number; refr
 // --- Ablauf ---
 export async function startLogin(): Promise<void> {
   const id = clientId();
-  if (!id) throw new Error('Keine Spotify Client ID eingetragen.');
+  if (!id) throw new Error('No Spotify Client ID set.');
   const verifier = generateRandomString(64);
   // localStorage statt sessionStorage: übersteht den Ausflug zu Spotify auch in der Home-Bildschirm-App.
   localStorage.setItem(VERIFIER_KEY, verifier);
@@ -66,11 +66,11 @@ export async function startLogin(): Promise<void> {
 /** Verarbeitet ?code=… nach der Rückkehr von Spotify. true = angemeldet. */
 export async function handleRedirect(url: URL): Promise<boolean> {
   const error = url.searchParams.get('error');
-  if (error) throw new Error(`Spotify-Anmeldung abgelehnt: ${error}`);
+  if (error) throw new Error(`Spotify sign-in was declined: ${error}`);
   const code = url.searchParams.get('code');
   if (!code) return false;
   const verifier = localStorage.getItem(VERIFIER_KEY);
-  if (!verifier) throw new Error('Die Anmeldung wurde in einem anderen Fenster gestartet. Bitte hier noch einmal auf „Mit Spotify anmelden“ tippen.');
+  if (!verifier) throw new Error('Sign-in started in another window. Tap “Sign in with Spotify” here once more.');
 
   const res = await fetch(TOKEN_URL, {
     method: 'POST',
@@ -83,7 +83,7 @@ export async function handleRedirect(url: URL): Promise<boolean> {
       code_verifier: verifier,
     }).toString(),
   });
-  if (!res.ok) throw new Error(`Token-Tausch fehlgeschlagen (${res.status}): ${await res.text()}`);
+  if (!res.ok) throw new Error(`Sign-in failed (${res.status}): ${await res.text()}`);
   saveFromResponse(await res.json());
   localStorage.removeItem(VERIFIER_KEY);
   return true;
@@ -148,9 +148,9 @@ export function importLogin(code: string): void {
   try {
     data = JSON.parse(atob(code.trim()));
   } catch {
-    throw new Error('Das ist kein gültiger Anmeldecode.');
+    throw new Error('That’s not a valid sign-in code.');
   }
-  if (!data.c || !data.r || !isValidClientId(data.c)) throw new Error('Das ist kein gültiger Anmeldecode.');
+  if (!data.c || !data.r || !isValidClientId(data.c)) throw new Error('That’s not a valid sign-in code.');
   setOwnClientId(data.c === hostedClientId() ? null : data.c);
   localStorage.setItem(TOKENS_KEY, JSON.stringify({ access: '', refresh: data.r, expiresAt: 0 }));
   if (data.d) setDiscogsToken(data.d);
