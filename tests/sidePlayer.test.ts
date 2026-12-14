@@ -41,63 +41,63 @@ describe('SidePlayer', () => {
     await h.player.playSide(0);
   });
 
-  it('schaltet Shuffle und Repeat aus, bevor die Seite startet', () => {
+  it('turns off shuffle and repeat before the side starts', () => {
     expect(h.calls).toEqual(['shuffle', 'repeat', 'play']);
     expect(h.api.playUris).toHaveBeenCalledWith(['u:a1', 'u:a2', 'u:a3'], 'D');
     expect(h.last().status).toBe('playing');
   });
 
-  it('ignoriert einen alten fremden Titel direkt nach dem Start', async () => {
+  it('ignores an old other track right after starting', async () => {
     await h.poll(h.st('u:alt'));
     expect(h.api.pause).not.toHaveBeenCalled();
     expect(h.last().status).toBe('playing');
   });
 
-  it('fremder Titel (Autoplay) nach Seitenstart → pausieren, Seite zu Ende', async () => {
+  it('other track (Autoplay) after the side started → pause, side over', async () => {
     await h.poll(h.st('u:a3'));
     await h.poll(h.st('u:autoplay'));
     expect(h.api.pause).toHaveBeenCalled();
     expect(h.last().status).toBe('sideEnded');
   });
 
-  it('letzter Titel gestoppt bei 0 → Seite zu Ende', async () => {
+  it('last track stopped at 0 → side over', async () => {
     await h.poll(h.st('u:a3'));
     await h.poll(h.st('u:a3', false, 0));
     expect(h.last().status).toBe('sideEnded');
   });
 
-  it('nach dem letzten Titel springt Spotify pausiert auf den ersten → Seite zu Ende', async () => {
+  it('after the last track Spotify jumps paused to the first → side over', async () => {
     await h.poll(h.st('u:a3'));
     await h.poll(h.st('u:a1', false, 0));
     expect(h.last().status).toBe('sideEnded');
   });
 
-  it('Pause mitten in der Seite ist nur Pause', async () => {
+  it('pausing mid-side is just a pause', async () => {
     await h.poll(h.st('u:a2'));
     await h.poll(h.st('u:a2', false, 90_000));
     expect(h.last().status).toBe('paused');
   });
 
-  it('Überspringen innerhalb der Seite bleibt playing', async () => {
+  it('skipping within the side stays playing', async () => {
     await h.poll(h.st('u:a1'));
     await h.poll(h.st('u:a3'));
     expect(h.last().status).toBe('playing');
     expect(h.last().currentUri).toBe('u:a3');
   });
 
-  it('attach übernimmt eine laufende Seite ohne Neustart und hält am Seitenende an', async () => {
+  it('attach takes over a playing side without restart and stops at the side end', async () => {
     const g = setup();
     g.player.load(record, 'D');
     await g.player.attach(0, 'u:a2');
     expect(g.api.playUris).not.toHaveBeenCalled();
     expect(g.calls).toEqual(['shuffle', 'repeat']);
     expect(g.last()).toMatchObject({ status: 'playing', sideIndex: 0, currentUri: 'u:a2' });
-    await g.poll(g.st('u:b1')); // Spotify spielt im Album einfach weiter
+    await g.poll(g.st('u:b1')); // Spotify simply plays on through the album
     expect(g.api.pause).toHaveBeenCalled();
     expect(g.last().status).toBe('sideEnded');
   });
 
-  it('erkennt einen Titel der Seite auch an Name und Länge, wenn Spotify eine andere ID meldet', async () => {
+  it('recognizes a side track by name and length when Spotify reports another ID', async () => {
     await h.poll({ ...h.st('u:a2-de'), itemName: 'a2', itemDurationMs: 1000 });
     expect(h.api.pause).not.toHaveBeenCalled();
     expect(h.last()).toMatchObject({ status: 'playing', currentUri: 'u:a2' });
@@ -105,12 +105,12 @@ describe('SidePlayer', () => {
     expect(h.last().status).toBe('sideEnded');
   });
 
-  it('wartet geduldig, solange der alte Titel pausiert ist (Lautsprecher wacht auf)', async () => {
+  it('waits patiently while the old track is paused (speaker waking up)', async () => {
     for (let i = 0; i < 12; i++) await h.poll(h.st('u:alt', false, 30_000));
     expect(h.last().status).toBe('playing');
   });
 
-  it('meldet erst nach ~25 s fremder Wiedergabe, dass die Seite nicht startet', async () => {
+  it('reports a failed start only after ~25 s of other music', async () => {
     for (let i = 0; i < 9; i++) await h.poll(h.st('u:alt'));
     expect(h.last().status).toBe('playing');
     await h.poll(h.st('u:alt'));
@@ -137,7 +137,7 @@ describe('SidePlayer', () => {
     expect(h.api.playUris).toHaveBeenLastCalledWith(['u:a1', 'u:a2', 'u:a3'], 'D');
   });
 
-  it('flip spielt die nächste Seite, nach der letzten ist die Platte zu Ende', async () => {
+  it('flip plays the next side; after the last one the record is over', async () => {
     await h.player.flip();
     expect(h.api.playUris).toHaveBeenLastCalledWith(['u:b1', 'u:b2'], 'D');
     expect(h.last().sideIndex).toBe(1);

@@ -11,14 +11,14 @@ import { forceRefresh } from '../src/spotify/auth';
 describe('spotifyFetch', () => {
   beforeEach(() => { vi.restoreAllMocks(); vi.mocked(forceRefresh).mockClear(); });
 
-  it('setzt den Bearer-Token und die Basis-URL', async () => {
+  it('sets the bearer token and base URL', async () => {
     const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 200 }));
     await spotifyFetch('me/player/devices');
     expect(f.mock.calls[0][0]).toBe('https://api.spotify.com/v1/me/player/devices');
     expect(new Headers((f.mock.calls[0][1] as RequestInit).headers).get('Authorization')).toBe('Bearer OLD');
   });
 
-  it('erneuert bei 401 genau einmal und wiederholt', async () => {
+  it('on 401 refreshes exactly once and retries', async () => {
     const f = vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(new Response('', { status: 401 }))
       .mockResolvedValueOnce(new Response('{}', { status: 200 }));
@@ -28,20 +28,20 @@ describe('spotifyFetch', () => {
     expect(new Headers((f.mock.calls[1][1] as RequestInit).headers).get('Authorization')).toBe('Bearer NEW');
   });
 
-  it('gibt beim zweiten 401 die Antwort zurück', async () => {
+  it('returns the response on the second 401', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 401 }));
     const res = await spotifyFetch('me');
     expect(res.status).toBe(401);
     expect(forceRefresh).toHaveBeenCalledTimes(1);
   });
 
-  it('wartet bei langer Sperre nicht, sondern gibt 429 sofort zurück', async () => {
+  it('doesn’t wait on a long block, returns 429 right away', async () => {
     const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 429, headers: { 'Retry-After': '600' } }));
     expect((await spotifyFetch('me')).status).toBe(429);
     expect(f).toHaveBeenCalledTimes(1);
   });
 
-  it('wartet bei 429 laut Retry-After und wiederholt einmal', async () => {
+  it('on 429 waits per Retry-After and retries once', async () => {
     vi.useFakeTimers();
     const f = vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(new Response('', { status: 429, headers: { 'Retry-After': '2' } }))

@@ -12,7 +12,7 @@ export function setDiscogsToken(token: string | null): void {
   else localStorage.removeItem(DISCOGS_TOKEN_KEY);
 }
 
-// Token als URL-Parameter: einfache GET-Anfrage ohne eigene Header → keine CORS-Vorabfrage.
+// Token as URL parameter: a simple GET without custom headers, so no CORS preflight.
 async function get(path: string, params: Record<string, string>, token: string): Promise<any> {
   const qs = new URLSearchParams({ ...params, token });
   const res = await fetch(`${BASE}${path}?${qs}`);
@@ -23,9 +23,9 @@ async function get(path: string, params: Record<string, string>, token: string):
 export interface DiscogsResult { tracks: DiscogsTrack[]; url: string }
 
 /**
- * Sucht die Vinyl-Tracklist zu Künstler + Album.
- * 1. Master-Eintrag (dessen Tracklist ist die der Hauptausgabe). 2. Sonst erste Vinyl-Ausgabe.
- * Kein Treffer oder keine Seiten → null.
+ * Finds the vinyl tracklist for artist + album.
+ * 1. The master release (its tracklist is the main release's). 2. Otherwise the first vinyl release.
+ * No match or no sides → null.
  */
 export async function findVinylTracklist(artist: string, album: string, token: string): Promise<DiscogsResult | null> {
   const query = { artist, release_title: album, per_page: '5' };

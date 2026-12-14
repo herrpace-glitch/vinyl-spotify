@@ -15,18 +15,18 @@ describe('redirectUri', () => {
 describe('clientId', () => {
   beforeEach(() => localStorage.clear());
 
-  it('ohne eigene ID und fremde Adresse (Fork, lokal) → null', () => {
-    expect(clientId()).toBeNull(); // jsdom läuft nicht unter der gehosteten Adresse
+  it('no own ID and a foreign address (fork, local) → null', () => {
+    expect(clientId()).toBeNull(); // jsdom doesn't run under the hosted address
   });
 
-  it('eigene ID hat Vorrang', () => {
+  it('own ID wins', () => {
     setOwnClientId(' abcdef0123456789abcdef0123456789 ');
     expect(clientId()).toBe('abcdef0123456789abcdef0123456789');
     setOwnClientId('');
     expect(clientId()).toBeNull();
   });
 
-  it('prüft das Format', () => {
+  it('checks the format', () => {
     expect(isValidClientId(HOSTED_CLIENT_ID)).toBe(true);
     expect(isValidClientId('zu-kurz')).toBe(false);
   });

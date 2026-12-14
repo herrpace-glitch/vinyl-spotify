@@ -5,7 +5,7 @@ import { matchTracks } from './match';
 const sum = (tracks: SpotifyTrack[]) => tracks.reduce((a, t) => a + t.durationMs, 0);
 const side = (label: string, tracks: SpotifyTrack[]): Side => ({ label, tracks, durationMs: sum(tracks) });
 
-/** Teilt zwischen zwei Titeln, möglichst nah an der Hälfte der Gesamtdauer. */
+/** Splits between two tracks, as close as possible to half the total length. */
 export function splitByDuration(tracks: SpotifyTrack[]): Side[] {
   if (tracks.length <= 1) return [side('A', tracks)];
   const half = sum(tracks) / 2;
@@ -28,7 +28,7 @@ export function buildRecord(spotify: SpotifyTrack[], discogs: DiscogsTrack[] | n
   const map = matchTracks(spotify, discogs);
   if (!map) return byDuration(null);
 
-  // Seitenreihenfolge wie auf Discogs
+  // Side order as on Discogs
   const order: string[] = [];
   for (const d of discogs) {
     const s = parseSide(d.position);

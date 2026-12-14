@@ -2,8 +2,8 @@ import type { SpotifyTrack } from '../types';
 import { normalizeTitle } from './match';
 
 /**
- * Findet einen Titel in einer Liste: über die ID oder – falls Spotify eine andere ID meldet
- * (Länderversion) – über gleichen Namen und fast gleiche Länge. Gibt die ID aus der Liste zurück.
+ * Finds a track in a list: by ID, or, if Spotify reports another ID (regional version),
+ * by the same name and nearly the same length. Returns the ID from the list.
  */
 export function findTrackUri(tracks: SpotifyTrack[], uri: string | null, name?: string | null, durationMs?: number | null): string | null {
   if (!uri) return null;

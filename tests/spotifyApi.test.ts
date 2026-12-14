@@ -12,7 +12,7 @@ const track = (i: number) => ({ uri: `spotify:track:${i}`, name: `T${i}`, durati
 describe('spotify api', () => {
   beforeEach(() => sf.mockReset());
 
-  it('lädt Album-Titel über mehrere Seiten', async () => {
+  it('loads album tracks across pages', async () => {
     sf.mockResolvedValueOnce(json({ items: Array.from({ length: 50 }, (_, i) => track(i)), next: 'https://api.spotify.com/v1/albums/X/tracks?offset=50&limit=50' }))
       .mockResolvedValueOnce(json({ items: Array.from({ length: 12 }, (_, i) => track(50 + i)), next: null }));
     const tracks = await getAlbumTracks('X');
@@ -22,7 +22,7 @@ describe('spotify api', () => {
     expect(sf.mock.calls[1][0]).toBe('albums/X/tracks?offset=50&limit=50');
   });
 
-  it('getDevices behält gesperrte Geräte, markiert sie aber', async () => {
+  it('getDevices keeps restricted devices but marks them', async () => {
     sf.mockResolvedValueOnce(json({ devices: [
       { id: 'A', name: 'Box', type: 'Speaker', is_active: false, is_restricted: true },
       { id: null, name: 'Ohne ID', type: 'Speaker', is_active: false, is_restricted: false },
@@ -38,25 +38,25 @@ describe('spotify api', () => {
     expect(JSON.parse(String(sf.mock.calls[0][1]!.body))).toEqual({ device_ids: ['SPK'], play: true });
   });
 
-  it('getPlaybackState bei 204 → null', async () => {
+  it('getPlaybackState on 204 → null', async () => {
     sf.mockResolvedValueOnce(new Response(null, { status: 204 }));
     expect(await getPlaybackState()).toBeNull();
   });
 
-  it('getPlaybackState liefert das Album des laufenden Titels', async () => {
+  it('getPlaybackState returns the album of the playing track', async () => {
     sf.mockResolvedValueOnce(json({ is_playing: true, progress_ms: 10, device: { id: 'D' },
-      item: { type: 'track', uri: 'u:1', name: 'Song', album: { id: 'AL', name: 'Platte', artists: [{ name: 'Band' }], images: [], release_date: '1999-01-01' } } }));
+      item: { type: 'track', uri: 'u:1', name: 'Song', album: { id: 'AL', name: 'Record', artists: [{ name: 'Band' }], images: [], release_date: '1999-01-01' } } }));
     const s = await getPlaybackState();
     expect(s?.album?.id).toBe('AL');
     expect(s?.album?.artists).toEqual(['Band']);
   });
 
-  it('getPlaybackState bei Podcast → album null', async () => {
+  it('getPlaybackState for a podcast → album null', async () => {
     sf.mockResolvedValueOnce(json({ is_playing: true, progress_ms: 10, item: { type: 'episode', uri: 'e:1', name: 'Folge' } }));
     expect((await getPlaybackState())?.album).toBeNull();
   });
 
-  it('playUris sendet die URIs an das Gerät', async () => {
+  it('playUris sends the URIs to the device', async () => {
     sf.mockResolvedValueOnce(new Response(null, { status: 204 }));
     await playUris(['spotify:track:1', 'spotify:track:2'], 'DEV');
     expect(sf.mock.calls[0][0]).toBe('me/player/play?device_id=DEV');
@@ -69,7 +69,7 @@ describe('spotify api', () => {
     expect(JSON.parse(String(sf.mock.calls[0][1]!.body))).toEqual({ uris: ['u1', 'u2'], offset: { uri: 'u2' }, position_ms: 1234 });
   });
 
-  it('wirft SpotifyError mit reason NO_ACTIVE_DEVICE', async () => {
+  it('throws SpotifyError with reason NO_ACTIVE_DEVICE', async () => {
     sf.mockResolvedValueOnce(json({ error: { status: 404, message: 'Player command failed', reason: 'NO_ACTIVE_DEVICE' } }, 404));
     const err = await playUris(['x'], 'DEV').catch((e) => e);
     expect(err).toBeInstanceOf(SpotifyError);

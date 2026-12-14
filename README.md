@@ -1,42 +1,50 @@
 # Spotify on Vinyl
 
-Spotify-Alben hören wie Vinyl: eine Seite, Stille, umdrehen.
-Die Seitenaufteilung kommt von Discogs (auch Doppel-LPs mit Seite A–D), ersatzweise wird nach Spielzeit geteilt.
-Gespielt wird über deine normale Spotify-App (Handy, Rechner, Lautsprecher) – die Seite ist nur die Fernbedienung.
+Listen to Spotify albums like vinyl: one side, silence, flip.
+Sides come from the vinyl release on Discogs (double LPs with sides A–D too). Without Discogs, the album is split by length.
+Music plays through your normal Spotify app (phone, computer, speaker). This page is only the remote.
 
-Du brauchst **Spotify Premium**.
+You need **Spotify Premium**.
 
-## Benutzen
+## Use it
 
-Öffne https://herrpace-glitch.github.io/vinyl-spotify/
+Open https://herrpace-glitch.github.io/vinyl-spotify/
 
-- **Freigeschaltete Freunde** (bis zu 4, siehe unten) melden sich einfach mit Spotify an.
-- **Alle anderen** legen unter „Eigene Spotify-App verwenden“ in fünf Minuten ihre eigene Spotify-App an. Die Anleitung steht auf der Seite.
-- **Discogs-Schlüssel** (für die echte Seitenaufteilung): unter *Einstellungen* eintragen. Erstellen auf https://www.discogs.com/settings/developers → „Generate new token“.
-- **Auf dem iPhone wie eine App:** In Safari auf Teilen → „Zum Home-Bildschirm“.
-- **Tipp:** In Spotify „Autoplay“ ausschalten.
+- **Friends you added** (up to 4, see below) just sign in with Spotify.
+- **Everyone else** sets up their own Spotify app in five minutes under Settings → Spotify app. The steps are on the page.
+- **Discogs** (for the real sides): add a token under Settings → Discogs. Create one at https://www.discogs.com/settings/developers with “Generate new token”.
+- **Speaker:** Settings → Speaker → pick one → **Play here**.
+- **On iPhone, like an app:** in Safari, Share → “Add to Home Screen”. If sign-in doesn’t stick there, use Settings → Use on another device.
+- **Tip:** turn off Autoplay in Spotify so it stays quiet after a side.
 
-Alle Schlüssel bleiben nur im Browser des jeweiligen Nutzers gespeichert.
+All keys stay in the user’s own browser only.
 
-### Freunde freischalten (Betreiber)
+### What it does
 
-Spotify-Entwickler-Apps sind auf 5 Nutzer begrenzt (du selbst zählst mit).
-Im [Spotify-Dashboard](https://developer.spotify.com/dashboard) → deine App → *User Management* Name und E-Mail des Spotify-Kontos eintragen.
+- **Crate:** 3 of the last 5 records you played here, plus 2 random picks from your saved albums. Swipe to flip through.
+- **Start:** if an album is playing in Spotify, the app opens on that side. Otherwise you see the crate.
+- **Player:** tap the record to pause or play. Tap a side to put it on. At the end of a side the app stops and waits for you to flip.
 
-## Selbst hosten (Fork)
+### Adding friends (owner)
 
-1. Repo forken.
-2. In `src/config.ts` die Werte `HOSTED_URL` und `HOSTED_CLIENT_ID` auf deine eigenen setzen – oder beide leer lassen (`''`), dann gibt jeder Nutzer seine eigene Client ID ein.
-3. Im Fork unter *Settings → Pages* als Quelle „GitHub Actions“ wählen.
-4. Deine Spotify-App mit der Redirect URI `https://<dein-name>.github.io/<repo-name>/` anlegen.
+Spotify developer apps are limited to 5 users (you count too).
+In the [Spotify dashboard](https://developer.spotify.com/dashboard) → your app → *User Management*, add the name and email of their Spotify account.
 
-Die Seite benutzt relative Pfade und läuft deshalb unter jedem Repo-Namen.
+## Host it yourself (fork)
 
-## Entwicklung
+1. Fork the repo.
+2. In `src/config.ts`, set `HOSTED_URL` and `HOSTED_CLIENT_ID` to your own values, or leave both empty (`''`). Then every user enters their own Client ID.
+3. In your fork, under *Settings → Pages*, choose “GitHub Actions” as the source.
+4. Create your Spotify app with the redirect URI `https://<your-name>.github.io/<repo-name>/`.
+
+The page uses relative paths, so it works under any repo name.
+
+## Development
 
     npm install
     npm test
-    npm run dev      # lokal: http://127.0.0.1:5173/ als Redirect URI eintragen (nicht „localhost“)
+    npm run dev      # locally, add http://127.0.0.1:5173/ as redirect URI (not “localhost”)
     npm run build
 
-Diagnose-Seite (Anmeldung, Geräte, Testtitel): `?diagnose` an die Adresse hängen.
+Diagnostics page (sign-in, speakers, test track): add `?diagnose` to the address.
+Device check for old tablets: `check.html`.

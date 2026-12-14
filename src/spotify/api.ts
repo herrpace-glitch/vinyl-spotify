@@ -15,7 +15,7 @@ async function check(res: Response, what: string): Promise<Response> {
     const body = await res.json();
     reason = body?.error?.reason ?? '';
     if (body?.error?.message) message += `: ${body.error.message}`;
-  } catch { /* kein JSON */ }
+  } catch { /* not JSON */ }
   if (res.status === 403 && /not registered|developer dashboard/i.test(message)) {
     message = 'Your Spotify account isn’t added to this Spotify app. Ask the owner to add you, or set up your own Spotify app in Settings.';
     reason = 'USER_NOT_REGISTERED';
@@ -38,7 +38,7 @@ export async function searchAlbums(q: string): Promise<SpotifyAlbum[]> {
 
 export async function getAlbumTracks(albumId: string): Promise<SpotifyTrack[]> {
   const tracks: SpotifyTrack[] = [];
-  // market=from_token: die Titel-IDs, die in deinem Land tatsächlich gespielt werden
+  // market=from_token: the track IDs that actually play in your country
   let path: string | null = `albums/${albumId}/tracks?limit=50&market=from_token`;
   while (path) {
     const res = await check(await spotifyFetch(path), 'Loading tracks');
@@ -74,7 +74,7 @@ export async function playUris(uris: string[], deviceId: string, from?: PlayFrom
 
 export async function pause(): Promise<void> {
   const res = await spotifyFetch('me/player/pause', { method: 'PUT' });
-  // 403 = schon pausiert; das ist für uns in Ordnung.
+  // 403 = already paused, which is fine for us.
   if (res.status === 403) return;
   await check(res, 'Pause');
 }

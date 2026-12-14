@@ -14,11 +14,11 @@ async function send(path: string, init: RequestInit, token: string | null): Prom
 }
 
 /**
- * Ruft die Spotify Web API auf.
- * 401 → einmal Zugang erneuern und wiederholen. 429 → laut Retry-After warten und einmal wiederholen.
+ * Calls the Spotify Web API.
+ * 401 → refresh access once and retry. 429 → wait per Retry-After and retry once.
  */
 export type SpotifyInit = RequestInit & {
-  /** Bei 429 nicht warten, sondern die Antwort sofort zurückgeben (für Hintergrund-Ladevorgänge). */
+  /** On 429, don't wait; return the response right away (for background loading). */
   noRetry?: boolean;
 };
 
@@ -33,7 +33,7 @@ export async function spotifyFetch(path: string, init: SpotifyInit = {}): Promis
 
   if (res.status === 429 && !init.noRetry) {
     const seconds = Number(res.headers.get('Retry-After') ?? '1');
-    // Nur kurz warten; bei langen Sperren lieber gleich Bescheid geben als stumm hängen.
+    // Only wait briefly; on long blocks, report right away instead of hanging silently.
     if (!Number.isFinite(seconds) || seconds > MAX_WAIT_S) return res;
     await sleep(seconds * 1000);
     res = await send(path, init, await getAccessToken());

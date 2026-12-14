@@ -1,7 +1,7 @@
 import type { SpotifyTrack, DiscogsTrack } from '../types';
 import { parseSide } from '../discogs/positions';
 
-/** Titel vergleichbar machen: Zusätze wie "- Remastered 2009", "(feat. …)", "[Bonus]" fallen weg. */
+/** Makes titles comparable: suffixes like "- Remastered 2009", "(feat. …)", "[Bonus]" are dropped. */
 export function normalizeTitle(s: string): string {
   return s
     .normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -14,9 +14,9 @@ export function normalizeTitle(s: string): string {
 }
 
 /**
- * Ordnet jedem Spotify-Titel eine Seite zu (Map uri → Seitenbuchstabe).
- * 1. gleicher Titel, 2. bei gleicher Anzahl nach Reihenfolge,
- * 3. Lücken zwischen zwei Titeln derselben Seite erben diese Seite, 4. Titel nach dem letzten Treffer → letzte Seite.
+ * Assigns every Spotify track a side (map uri → side letter).
+ * 1. same title, 2. by order if the counts match,
+ * 3. gaps between two tracks of the same side get that side, 4. tracks after the last match → last side.
  * Bleibt etwas offen → null.
  */
 export function matchTracks(spotify: SpotifyTrack[], discogs: DiscogsTrack[]): Map<string, string> | null {

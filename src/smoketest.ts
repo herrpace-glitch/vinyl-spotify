@@ -1,4 +1,4 @@
-// Mini-Test (Schritt 1): anmelden, Geräte anzeigen, einen Titel auf einem Gerät starten.
+// Diagnostics: sign in, list speakers, start a test track on one.
 import { clientId, redirectUri } from './config';
 import { startLogin, handleRedirect, isLoggedIn, logout } from './spotify/auth';
 import { spotifyFetch } from './spotify/http';

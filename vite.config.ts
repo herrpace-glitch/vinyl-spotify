@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  base: './', // relativ: läuft unter jeder Adresse, auch in Forks
-  server: { host: '127.0.0.1' }, // Spotify erlaubt lokal nur 127.0.0.1, nicht localhost
+  base: './', // relative: works under any address, forks included
+  server: { host: '127.0.0.1' }, // Spotify only allows 127.0.0.1 locally, not localhost
   test: { environment: 'jsdom' },
 } as any);

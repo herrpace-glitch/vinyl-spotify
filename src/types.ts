@@ -20,7 +20,7 @@ export interface Device {
   name: string;
   type: string;
   isActive: boolean;
-  /** Spotify erlaubt keine Fernsteuerung dieses Geräts über die Web API. */
+  /** Spotify doesn't allow remote control of this device through the Web API. */
   isRestricted?: boolean;
 }
 
@@ -31,7 +31,7 @@ export interface PlaybackState {
   itemDurationMs?: number | null;
   progressMs: number;
   deviceId: string | null;
-  /** Album des laufenden Titels (null bei Podcasts o. Ä.). */
+  /** Album of the playing track (null for podcasts and the like). */
   album?: SpotifyAlbum | null;
 }
 
@@ -50,6 +50,6 @@ export interface Side {
 export interface VinylRecord {
   sides: Side[];
   source: 'discogs' | 'duration';
-  /** Anzahl der Seiten laut Discogs (auch wenn nach Spielzeit geteilt wurde), sonst null. */
+  /** Number of sides on Discogs (even if split by length), otherwise null. */
   discogsSideCount: number | null;
 }

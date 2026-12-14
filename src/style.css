@@ -2,11 +2,11 @@
 
 :root {
   color-scheme: light;
-  --bg: #e9e1d3;      /* Innenhülle, Papier */
-  --ink: #241d17;     /* Text */
-  --line: #d3c7b3;    /* Linien, Felder */
-  --dust: #74675a;    /* Nebentext */
-  --label: #3b5bd6;   /* Label-Blau */
+  --bg: #e9e1d3;      /* inner sleeve, paper */
+  --ink: #241d17;     /* text */
+  --line: #d3c7b3;    /* lines, fields */
+  --dust: #74675a;    /* secondary text */
+  --label: #3b5bd6;   /* label blue */
   --vinyl: #141110;
   --display: 'Big Shoulders Display', 'Arial Narrow', sans-serif;
   --body: 'Figtree', system-ui, sans-serif;
@@ -54,10 +54,10 @@ input[type=search], input[type=text], select {
   background: #f4efe6; border: 1px solid var(--line); border-radius: .75rem;
 }
 
-/* Kopf */
+/* Header */
 .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 1rem; }
 
-/* Suche */
+/* Search */
 .results { list-style: none; padding: 0; margin: 1rem 0 0; }
 .results button {
   display: grid; grid-template-columns: 4rem 1fr; gap: .9rem; align-items: center;
@@ -66,7 +66,7 @@ input[type=search], input[type=text], select {
 .results img, .results .noimg { width: 4rem; height: 4rem; border-radius: 2px; object-fit: cover; background: var(--line); }
 .results strong { display: block; font-weight: 600; }
 
-/* Plattenkiste */
+/* Crate */
 .crate-section { margin: .5rem 0 2rem; }
 .crate { position: relative; width: min(84vw, 24rem); margin: 0 auto; padding-top: 18px; }
 .edges { position: absolute; inset: 0 0 auto 0; height: 18px; }
@@ -90,28 +90,10 @@ input[type=search], input[type=text], select {
 .flip-btn { min-height: 3rem; background: none; border: 0; font-size: 2rem; line-height: 1; color: var(--dust); }
 .link.center { display: block; margin: .25rem auto 0; }
 
-/* Damals */
-.damals { margin: 0 0 2rem; }
-.damals > p { margin: 0 0 .35rem; }
-
-/* Stapel */
-.stack-section { margin: 0 0 2rem; }
-.stack-section > p { margin: 0 0 .5rem; }
-.stack { display: flex; padding-left: .25rem; }
-.stack-item { position: relative; }
-.stack-item {
-  flex: 0 0 auto; width: 4.5rem; height: 4.5rem; padding: 0; border: 0; margin-left: -1.1rem;
-  border-radius: 2px; overflow: hidden; background: var(--line);
-  box-shadow: 2px 0 6px #3a2a1a2e;
-}
-.stack-item:first-child { margin-left: 0; }
-.stack-item img, .stack-item .noimg { width: 100%; height: 100%; object-fit: cover; display: block; }
-.stack-item:active { transform: translateY(-4px); }
-
-/* Suche am Rand */
+/* Search page */
 .search-section { margin-top: 1rem; }
 
-/* Läuft gerade */
+/* Now playing */
 .now-playing { margin-bottom: 1.25rem; }
 .now-playing > p { margin: 0 0 .35rem; }
 .now-card {
@@ -122,7 +104,7 @@ input[type=search], input[type=text], select {
 .now-card strong { display: block; font-weight: 600; }
 .ghost.wide { display: block; width: 100%; margin-top: .6rem; }
 
-/* Platte */
+/* Record */
 .disc-wrap { perspective: 1200px; margin: .5rem auto 1rem; width: min(78vw, 22rem); }
 .disc {
   position: relative; aspect-ratio: 1; border-radius: 50%;
@@ -131,7 +113,7 @@ input[type=search], input[type=text], select {
     var(--vinyl);
   box-shadow: 0 0 0 1px #000 inset, 0 14px 30px #3a2a1a40;
 }
-.disc::after { /* Lichtreflex */
+.disc::after { /* light reflection */
   content: ''; position: absolute; inset: 0; border-radius: 50%;
   background: conic-gradient(from 30deg, #fff0, #ffffff14 8%, #fff0 18%, #fff0 50%, #ffffff10 58%, #fff0 68%);
   pointer-events: none;
@@ -142,7 +124,7 @@ input[type=search], input[type=text], select {
   box-shadow: 0 0 0 3px #0006;
 }
 .label img { width: 100%; height: 100%; object-fit: cover; }
-.label::after { /* Mittelloch */
+.label::after { /* center hole */
   content: ''; position: absolute; width: 7%; aspect-ratio: 1; border-radius: 50%; background: var(--bg);
 }
 /* The label always has its spin; it only runs while playing, so pausing stops it where it is. */
@@ -208,11 +190,11 @@ details summary { min-height: 3rem; display: flex; align-items: center; cursor: 
   .disc.flipping { animation: none; }
 }
 
-/* Diagnose-Seite */
+/* Diagnostics page */
 .log { white-space: pre-wrap; font-size: .85rem; background: #f4efe6; border: 1px solid var(--line); border-radius: .5rem; padding: .8rem; }
 .log .ok { color: #2f6b2f; } .log .err { color: #a3321f; }
 
-/* Kopf: drei dezente Links */
+/* Header: three quiet links */
 .top { display: block; margin-bottom: 1.25rem; }
 .nav { display: flex; gap: 1.1rem; margin-top: .35rem; }
 .nav-link { background: none; border: 0; padding: .35rem 0; min-height: 2.25rem; color: var(--dust); font-size: .95rem; }

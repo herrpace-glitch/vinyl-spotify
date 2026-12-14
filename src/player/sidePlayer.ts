@@ -25,13 +25,13 @@ interface Options {
 }
 
 const END_PROGRESS_MS = 1500;
-const START_GRACE_POLLS = 10; // ~25 s fremde Wiedergabe, bis wir melden, dass die Seite nicht startet
-const START_MAX_POLLS = 24;   // ~60 s insgesamt warten, auch wenn der Lautsprecher langsam aufwacht
+const START_GRACE_POLLS = 10; // ~25 s of other music before we report that the side didn't start
+const START_MAX_POLLS = 24;   // ~60 s in total, for speakers that wake up slowly
 const MAX_POLL_ERRORS = 3;
 
 /**
- * Spielt eine Platte Seite für Seite über Spotify Connect.
- * flip() ist die eine Umdreh-Aktion – auch für ein späteres physisches Gerät.
+ * Plays a record side by side through Spotify Connect.
+ * flip() is the single flip action, also meant for a physical device later.
  */
 export class SidePlayer {
   private record: VinylRecord | null = null;
@@ -41,7 +41,7 @@ export class SidePlayer {
   private timer: unknown = null;
   private generation = 0;
 
-  // Beobachtungen der laufenden Seite
+  // What we've seen of the current side
   private sawSideTrack = false;
   private sawLastTrack = false;
   private pollsSinceStart = 0;
@@ -102,8 +102,8 @@ export class SidePlayer {
   }
 
   /**
-   * Übernimmt eine Seite, die in Spotify schon läuft (z. B. das Album läuft bereits), ohne neu zu starten.
-   * Spielt Spotify danach in die nächste Seite weiter, hält die App dort an.
+   * Takes over a side that is already playing in Spotify, without restarting it.
+   * If Spotify then plays on into the next side, the app stops there.
    */
   async attach(index: number, currentUri: string): Promise<void> {
     if (!this.record?.sides[index]) throw new Error('Side not found');
@@ -165,7 +165,7 @@ export class SidePlayer {
     this.schedule();
   }
 
-  /** Umdrehen: nächste Seite auflegen. */
+  /** Flip: put on the next side. */
   async flip(): Promise<void> {
     if (!this.record) return;
     const next = this.snap.sideIndex + 1;
@@ -220,7 +220,7 @@ export class SidePlayer {
     if (inSide && state!.isPlaying) this.sawSideTrack = true;
     if (uri === lastUri && state!.isPlaying) this.sawLastTrack = true;
 
-    // Fremder Titel nach Seitenstart (z. B. Autoplay) → anhalten.
+    // Other music after the side started (e.g. Autoplay) → stop.
     if (uri !== null && !inSide) {
       if (this.sawSideTrack) {
         await this.api.pause().catch(() => {});
@@ -261,7 +261,7 @@ function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-/** URI des laufenden Titels aus Sicht der Seite (fremde Titel behalten ihre eigene ID). */
+/** URI of the playing track as the side knows it (other tracks keep their own ID). */
 function resolveUri(side: Side, state: PlaybackState | null): string | null {
   const uri = state?.itemUri ?? null;
   return findTrackUri(side.tracks, uri, state?.itemName, state?.itemDurationMs) ?? uri;

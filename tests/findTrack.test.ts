@@ -6,11 +6,11 @@ const t = (uri: string, name: string, sec: number): SpotifyTrack => ({ uri, name
 const side = [t('m1', 'Here Comes The Sun - Remastered 2009', 185), t('m2', 'Because - Remastered 2009', 165)];
 
 describe('findTrackUri', () => {
-  it('gleiche ID', () => expect(findTrackUri(side, 'm2')).toBe('m2'));
-  it('andere ID, gleicher Name und Länge (Länderversion)', () =>
+  it('same ID', () => expect(findTrackUri(side, 'm2')).toBe('m2'));
+  it('other ID, same name and length (regional version)', () =>
     expect(findTrackUri(side, 'orig7', 'Because - Remastered 2009', 165_400)).toBe('m2'));
-  it('gleicher Name, aber ganz andere Länge (z. B. Live-Version) zählt nicht', () =>
+  it('same name but very different length (e.g. live version) doesn’t count', () =>
     expect(findTrackUri(side, 'x', 'Because', 300_000)).toBeNull());
-  it('fremder Titel', () => expect(findTrackUri(side, 'x', 'Something', 182_000)).toBeNull());
-  it('ohne ID', () => expect(findTrackUri(side, null)).toBeNull());
+  it('other track', () => expect(findTrackUri(side, 'x', 'Something', 182_000)).toBeNull());
+  it('no ID', () => expect(findTrackUri(side, null)).toBeNull());
 });

@@ -26,11 +26,11 @@ function readMeta(): Meta | null {
 }
 
 /**
- * Gespeicherte Alben, zuletzt gespeichert zuerst. Schont Spotify:
- * - innerhalb von 10 Minuten nach dem letzten Abgleich keine Anfrage,
- * - sonst nur die erste Seite; sind Anzahl und neuestes Album gleich, bleibt die gemerkte Kiste,
- * - bremst Spotify (429), bleibt die gemerkte Kiste, ohne zu warten.
- * onPage meldet jede neu geladene Seite.
+ * Saved albums, most recently saved first. Gentle on Spotify:
+ * - no request within 10 minutes of the last check,
+ * - otherwise only the first page; if count and newest album match, the cached library stays,
+ * - if Spotify throttles (429), the cached library stays, without waiting.
+ * onPage reports every newly loaded page.
  */
 export async function loadSavedAlbums(onPage?: (soFar: SpotifyAlbum[]) => void): Promise<SpotifyAlbum[]> {
   const cache = cachedAlbums();
@@ -73,12 +73,12 @@ export async function loadSavedAlbums(onPage?: (soFar: SpotifyAlbum[]) => void):
   return albums;
 }
 
-/** Zuletzt geladene Kiste, damit die Startseite sofort etwas zeigt. */
+/** Last loaded library, so the start page can show something right away. */
 export function cachedAlbums(): SpotifyAlbum[] {
   try { return JSON.parse(localStorage.getItem(CACHE_KEY) ?? '[]'); } catch { return []; }
 }
 
-/** Zufälliger Griff, möglichst nicht die gerade gezeigte Platte. */
+/** Random pick, avoiding the record shown right now. */
 export function blindPick<T>(items: T[], current: number, rand: () => number = Math.random): number {
   if (items.length <= 1) return 0;
   let i = Math.floor(rand() * (items.length - 1));

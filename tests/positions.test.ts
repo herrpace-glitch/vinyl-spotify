@@ -10,7 +10,7 @@ describe('parseSide', () => {
 });
 
 describe('flattenTracklist', () => {
-  it('entfernt Überschriften und zieht Index-Teiltitel ein', () => {
+  it('drops headings and pulls in index sub-tracks', () => {
     const out = flattenTracklist([
       { type_: 'heading', position: '', title: 'Side One' },
       { type_: 'track', position: 'A1', title: 'Come Together', duration: '4:20' },
@@ -39,7 +39,7 @@ describe('findVinylTracklist', () => {
   beforeEach(() => vi.restoreAllMocks());
   const json = (b: unknown) => new Response(JSON.stringify(b), { status: 200 });
 
-  it('nimmt die Vinyl-Ausgabe, wenn der Master keine Seiten hat', async () => {
+  it('takes the vinyl release if the master has no sides', async () => {
     const f = vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(json({ results: [{ id: 1 }] }))
       .mockResolvedValueOnce(json({ tracklist: [{ position: '1', title: 'x' }, { position: '2', title: 'y' }] }))
@@ -51,7 +51,7 @@ describe('findVinylTracklist', () => {
     expect(String(f.mock.calls[0][0])).toContain('token=TOK');
   });
 
-  it('kein Treffer → null', async () => {
+  it('no match → null', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json({ results: [] }));
     expect(await findVinylTracklist('A', 'B', 'T')).toBeNull();
   });

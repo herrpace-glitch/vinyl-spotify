@@ -1,8 +1,8 @@
 import type { DiscogsTrack } from '../types';
 
 /**
- * Seitenbuchstabe aus einer Discogs-Position: "A1" → "A", "B2a" → "B", "A" → "A", "AA1" → "AA".
- * Keine Vinyl-Seite ("1", "CD1-1", "") → null.
+ * Side letter from a Discogs position: "A1" → "A", "B2a" → "B", "A" → "A", "AA1" → "AA".
+ * Not a vinyl side ("1", "CD1-1", "") → null.
  */
 export function parseSide(position: string): string | null {
   const m = /^([A-Z])(\1)?(?:[-.]?\d+(?:[a-z]|\.\d+)?|[a-z])?$/i.exec(position.trim());
@@ -17,7 +17,7 @@ export function parseDuration(d: string | undefined | null): number | null {
   return parts.reduce((acc, n) => acc * 60 + n, 0);
 }
 
-/** Überschriften entfernen, Index-Tracks durch ihre Teil-Titel ersetzen. */
+/** Drop headings, replace index tracks with their sub-tracks. */
 export function flattenTracklist(raw: any[]): DiscogsTrack[] {
   const out: DiscogsTrack[] = [];
   for (const t of raw ?? []) {
@@ -31,7 +31,7 @@ export function flattenTracklist(raw: any[]): DiscogsTrack[] {
   return out;
 }
 
-/** true, wenn die Tracklist echte Vinyl-Seiten hat (mind. 2 Seiten, fast alle Titel mit Seite). */
+/** true if the tracklist has real vinyl sides (at least 2 sides, nearly all tracks with a side). */
 export function hasSides(tracks: DiscogsTrack[]): boolean {
   if (tracks.length === 0) return false;
   const sides = tracks.map((t) => parseSide(t.position));

@@ -8,7 +8,7 @@ const REFRESH_MARGIN_MS = 60_000;
 
 interface Tokens { access: string; refresh: string; expiresAt: number }
 
-// --- PKCE-Helfer (aus vinyl-groove2 übernommen) ---
+// --- PKCE helpers (taken from vinyl-groove2) ---
 function generateRandomString(length: number): string {
   const possible = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
   const values = crypto.getRandomValues(new Uint8Array(length));
@@ -50,7 +50,7 @@ export async function startLogin(): Promise<void> {
   const id = clientId();
   if (!id) throw new Error('No Spotify Client ID set.');
   const verifier = generateRandomString(64);
-  // localStorage statt sessionStorage: übersteht den Ausflug zu Spotify auch in der Home-Bildschirm-App.
+  // localStorage, not sessionStorage: survives the trip to Spotify, also in the home screen app.
   localStorage.setItem(VERIFIER_KEY, verifier);
   const params = new URLSearchParams({
     response_type: 'code',
@@ -63,7 +63,7 @@ export async function startLogin(): Promise<void> {
   window.location.assign(`https://accounts.spotify.com/authorize?${params}`);
 }
 
-/** Verarbeitet ?code=… nach der Rückkehr von Spotify. true = angemeldet. */
+/** Handles ?code=… after returning from Spotify. true = signed in. */
 export async function handleRedirect(url: URL): Promise<boolean> {
   const error = url.searchParams.get('error');
   if (error) throw new Error(`Spotify sign-in was declined: ${error}`);
@@ -91,7 +91,7 @@ export async function handleRedirect(url: URL): Promise<boolean> {
 
 let refreshing: Promise<string | null> | null = null;
 
-/** Erneuert den Zugang. Gleichzeitige Aufrufe teilen sich eine Anfrage. */
+/** Refreshes access. Simultaneous calls share one request. */
 export function forceRefresh(): Promise<string | null> {
   if (refreshing) return refreshing;
   refreshing = (async () => {
@@ -107,7 +107,7 @@ export function forceRefresh(): Promise<string | null> {
       }).toString(),
     });
     if (!res.ok) {
-      if (res.status === 400) logout(); // Refresh-Token ungültig → neu anmelden
+      if (res.status === 400) logout(); // refresh token invalid → sign in again
       return null;
     }
     return saveFromResponse(await res.json(), tokens.refresh).access;
@@ -130,9 +130,9 @@ export function logout(): void {
   localStorage.removeItem(TOKENS_KEY);
 }
 
-// --- Anmeldung übertragen (Safari → Home-Bildschirm-App, die einen eigenen Speicher hat) ---
+// --- Move sign-in (Safari → home screen app, which has its own storage) ---
 
-/** Code mit Client ID und Refresh-Token. Meldet diesen Browser ab, weil der Refresh-Token nur an einer Stelle weiterleben darf. */
+/** Code with Client ID and refresh token. Signs this browser out, because the refresh token may only live on in one place. */
 export function exportLogin(): string | null {
   const tokens = loadTokens();
   const id = clientId();
@@ -156,7 +156,7 @@ export function importLogin(code: string): void {
   if (data.d) setDiscogsToken(data.d);
 }
 
-/** true in der Home-Bildschirm-App (iOS) bzw. installierten Web-App. */
+/** true in the home screen app (iOS) or an installed web app. */
 export function isStandalone(): boolean {
   return (navigator as { standalone?: boolean }).standalone === true
     || window.matchMedia?.('(display-mode: standalone)').matches === true;
