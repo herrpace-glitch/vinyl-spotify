@@ -42,9 +42,26 @@ describe('matchTracks', () => {
     expect([...m.values()]).toEqual(['A', 'A', 'B', 'B']);
   });
 
-  it('bonus tracks at the end go on the last side', () => {
+  it('tracks that are not on the vinyl (bonus, demos) are left out', () => {
     const s = [...abbeySpotify, sp('Bonus Demo', 200, 9)];
-    expect(matchTracks(s, abbeyDiscogs)!.get(s[9].uri)).toBe('B');
+    const m = matchTracks(s, abbeyDiscogs)!;
+    expect(m.has(s[9].uri)).toBe(false);
+    expect(m.size).toBe(9);
+  });
+
+  it('deluxe edition: album tracks keep their sides, demos of the same songs are left out', () => {
+    const s = [...abbeySpotify,
+      sp('Something - Demo', 200, 9), sp('Because - Take 1', 200, 10), sp('Come Together - Take 5', 200, 11)];
+    const m = matchTracks(s, abbeyDiscogs)!;
+    expect(m.size).toBe(9);
+    expect(m.get(abbeySpotify[0].uri)).toBe('A');
+    expect(m.get(abbeySpotify[7].uri)).toBe('B');
+    expect([9, 10, 11].some((i) => m.has(s[i].uri))).toBe(false);
+  });
+
+  it('too few vinyl tracks found → null (probably the wrong release)', () => {
+    const s = [sp('Come Together', 200, 0), sp('Other', 200, 1), sp('Another', 200, 2)];
+    expect(matchTracks(s, abbeyDiscogs)).toBeNull();
   });
 
   it('unknown track between two tracks of one side gets that side', () => {
@@ -53,10 +70,12 @@ describe('matchTracks', () => {
     expect(matchTracks(s, d)!.get(s[1].uri)).toBe('A');
   });
 
-  it('unknown track right at the side break → null', () => {
+  it('unknown track right at the side break is left out', () => {
     const s = [sp('Come Together', 200, 0), sp('Fremd', 200, 1), sp('Because', 200, 2)];
     const d = [dc('A1', 'Come Together'), dc('B1', 'Because')];
-    expect(matchTracks(s, d)).toBeNull();
+    const m = matchTracks(s, d)!;
+    expect(m.has(s[1].uri)).toBe(false);
+    expect(m.size).toBe(2);
   });
 });
 
@@ -108,10 +127,26 @@ describe('buildRecord', () => {
     expect(r.discogsSideCount).toBeNull();
   });
 
-  it('matching fails → by length', () => {
-    const s = [sp('Come Together', 200, 0), sp('Fremd', 200, 1), sp('Because', 200, 2)];
-    const r = buildRecord(s, [dc('A1', 'Come Together'), dc('B1', 'Because')], 'vinyl');
+  it('matching fails → by length, nothing left out', () => {
+    const s = [sp('Come Together', 200, 0), sp('Other', 200, 1), sp('Another', 200, 2)];
+    const r = buildRecord(s, abbeyDiscogs, 'vinyl');
     expect(r.source).toBe('duration');
+    expect(r.leftOut).toBe(0);
+  });
+
+  it('deluxe edition → only the vinyl tracks, and says how many were left out', () => {
+    const s = [...abbeySpotify, sp('Something - Demo', 200, 9), sp('Bonus', 200, 10)];
+    const r = buildRecord(s, abbeyDiscogs, 'vinyl');
+    expect(r.source).toBe('discogs');
+    expect(r.sides.flatMap((x) => x.tracks)).toHaveLength(9);
+    expect(r.leftOut).toBe(2);
+  });
+
+  it('halves of a deluxe double LP also leave the extras out', () => {
+    const s = [...s8, sp('Bonus', 200, 8)];
+    const r = buildRecord(s, d8, 'halves');
+    expect(r.sides.flatMap((x) => x.tracks)).toHaveLength(8);
+    expect(r.leftOut).toBe(1);
   });
 });
 

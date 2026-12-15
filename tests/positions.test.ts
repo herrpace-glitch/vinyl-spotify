@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { parseSide, flattenTracklist, parseDuration, hasSides } from '../src/discogs/positions';
-import { findVinylTracklist } from '../src/discogs/api';
+import { findVinylTracklist, baseAlbumTitle } from '../src/discogs/api';
 
 describe('parseSide', () => {
   it.each([
@@ -54,5 +54,25 @@ describe('findVinylTracklist', () => {
   it('no match → null', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json({ results: [] }));
     expect(await findVinylTracklist('A', 'B', 'T')).toBeNull();
+  });
+});
+
+describe('baseAlbumTitle', () => {
+  it.each([
+    ['Abbey Road (Remastered)', 'Abbey Road'],
+    ['Rumours (Super Deluxe)', 'Rumours'],
+    ['Nevermind (30th Anniversary Super Deluxe)', 'Nevermind'],
+    ['Blue (Deluxe Edition) [Remastered]', 'Blue'],
+    ['Kind of Blue (Legacy Edition)', 'Kind of Blue'],
+    ['Back In Black - 2003 Remaster', 'Back In Black'],
+    ['Purple Rain - Deluxe Expanded Edition', 'Purple Rain'],
+    ['Live at Leeds', 'Live at Leeds'],
+    ['(What\'s the Story) Morning Glory?', '(What\'s the Story) Morning Glory?'],
+  ])('%s → %s', (a, b) => expect(baseAlbumTitle(a)).toBe(b));
+
+  it('searches Discogs with the base title', async () => {
+    const f = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify({ results: [] }), { status: 200 }));
+    await findVinylTracklist('The Beatles', 'Abbey Road (Remastered)', 'T');
+    expect(String(f.mock.calls[0][0])).toContain('release_title=Abbey+Road&');
   });
 });

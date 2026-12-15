@@ -21,12 +21,13 @@ export function splitByDuration(tracks: SpotifyTrack[]): Side[] {
 }
 
 export function buildRecord(spotify: SpotifyTrack[], discogs: DiscogsTrack[] | null, mode: 'vinyl' | 'halves'): VinylRecord {
-  const byDuration = (discogsSideCount: number | null): VinylRecord =>
-    ({ sides: splitByDuration(spotify), source: 'duration', discogsSideCount });
-
-  if (!discogs) return byDuration(null);
+  if (!discogs) return { sides: splitByDuration(spotify), source: 'duration', discogsSideCount: null, leftOut: 0 };
   const map = matchTracks(spotify, discogs);
-  if (!map) return byDuration(null);
+  if (!map) return { sides: splitByDuration(spotify), source: 'duration', discogsSideCount: null, leftOut: 0 };
+
+  // Only tracks that are on the vinyl; deluxe extras and the like are left out.
+  const onVinyl = spotify.filter((t) => map.has(t.uri));
+  const leftOut = spotify.length - onVinyl.length;
 
   // Side order as on Discogs
   const order: string[] = [];
@@ -35,9 +36,11 @@ export function buildRecord(spotify: SpotifyTrack[], discogs: DiscogsTrack[] | n
     if (s && !order.includes(s)) order.push(s);
   }
   const sides = order
-    .map((label) => side(label, spotify.filter((t) => map.get(t.uri) === label)))
+    .map((label) => side(label, onVinyl.filter((t) => map.get(t.uri) === label)))
     .filter((s) => s.tracks.length > 0);
 
-  if (mode === 'halves' && sides.length > 2) return byDuration(sides.length);
-  return { sides, source: 'discogs', discogsSideCount: sides.length };
+  if (mode === 'halves' && sides.length > 2) {
+    return { sides: splitByDuration(onVinyl), source: 'duration', discogsSideCount: sides.length, leftOut };
+  }
+  return { sides, source: 'discogs', discogsSideCount: sides.length, leftOut };
 }

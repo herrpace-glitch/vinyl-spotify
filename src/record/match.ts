@@ -13,11 +13,15 @@ export function normalizeTitle(s: string): string {
     .replace(/[^a-z0-9]/g, '');
 }
 
+/** Share of the vinyl tracklist that must be found on Spotify, otherwise it's probably the wrong release. */
+const MIN_FOUND = 0.6;
+
 /**
- * Assigns every Spotify track a side (map uri → side letter).
+ * Assigns Spotify tracks to the sides of the vinyl release (map uri → side letter).
  * 1. same title, 2. by order if the counts match,
- * 3. gaps between two tracks of the same side get that side, 4. tracks after the last match → last side.
- * Bleibt etwas offen → null.
+ * 3. a gap between two tracks of the same side gets that side.
+ * Everything else isn't on the vinyl (deluxe extras, demos, bonus tracks) and is left out of the map.
+ * If too little of the vinyl tracklist is found → null.
  */
 export function matchTracks(spotify: SpotifyTrack[], discogs: DiscogsTrack[]): Map<string, string> | null {
   const withSides = discogs
@@ -38,17 +42,18 @@ export function matchTracks(spotify: SpotifyTrack[], discogs: DiscogsTrack[]): M
     return new Map(spotify.map((t, i) => [t.uri, withSides[i].side]));
   }
 
-  const lastSide = withSides[withSides.length - 1].side;
+  // A gap between two tracks of the same side belongs to that side (e.g. a slightly different title).
+  const titleMatched = sides.slice();
   for (let i = 0; i < sides.length; i++) {
     if (sides[i] !== null) continue;
-    const prev = sides.slice(0, i).reverse().find((s) => s !== null) ?? null;
-    const nextIdx = sides.findIndex((s, k) => k > i && s !== null);
-    if (nextIdx === -1) { sides[i] = prev ?? lastSide; continue; } // Bonus am Ende
-    const next = sides[nextIdx];
-    if (prev === null && i === 0) { sides[i] = next; continue; }    // Intro vor dem ersten Treffer
-    if (prev !== null && prev === next) { sides[i] = prev; continue; }
-    return null;
+    const prev = titleMatched.slice(0, i).reverse().find((s) => s !== null) ?? null;
+    const next = titleMatched.slice(i + 1).find((s) => s !== null) ?? null;
+    if (prev !== null && prev === next) sides[i] = prev;
   }
 
-  return new Map(spotify.map((t, i) => [t.uri, sides[i]!]));
+  if (titleMatched.filter((s) => s !== null).length < withSides.length * MIN_FOUND) return null;
+
+  const map = new Map<string, string>();
+  spotify.forEach((t, i) => { if (sides[i] !== null) map.set(t.uri, sides[i]!); });
+  return map;
 }

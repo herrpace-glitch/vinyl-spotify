@@ -557,6 +557,11 @@ function renderRecord() {
   const sourceText = record.source === 'discogs'
     ? h('p', { className: 'quiet' }, `${record.sides.length} sides from `, discogsUrl ? h('a', { href: discogsUrl, target: '_blank', rel: 'noopener' }, 'Discogs') : 'Discogs', '.')
     : h('p', { className: 'quiet' }, record.discogsSideCount ? `Split in two halves. The record has ${record.discogsSideCount} sides.` : (discogsNote ?? 'Split by length.'));
+  const leftOutNote = record.leftOut > 0
+    ? h('p', { className: 'quiet' }, record.leftOut === 1
+      ? '1 extra track left out. It’s not on the vinyl.'
+      : `${record.leftOut} extra tracks left out. They’re not on the vinyl.`)
+    : null;
 
   const modeToggle = (record.discogsSideCount ?? 0) > 2 ? h('div', { className: 'segmented', role: 'group', 'aria-label': 'Sides' },
     h('button', { className: 'ghost', 'aria-pressed': String(loaded.mode === 'vinyl'), onclick: () => setMode('vinyl') }, `${record.discogsSideCount} sides`),
@@ -570,6 +575,7 @@ function renderRecord() {
       h('div', {}, h('h2', {}, album.name), h('p', { className: 'quiet' }, album.artists.join(', '))),
     ),
     sourceText,
+    leftOutNote,
     modeToggle,
     sideList(record, { onPick: (i) => { if (deviceId) void putOn(i); } }),
     h('p', { className: 'quiet' }, 'Tap a side to put it on.'),

@@ -4,7 +4,7 @@ import type { PlaybackState, VinylRecord, SpotifyTrack } from '../src/types';
 
 const t = (id: string): SpotifyTrack => ({ uri: `u:${id}`, name: id, durationMs: 1000, discNumber: 1, trackNumber: 1 });
 const record: VinylRecord = {
-  source: 'discogs', discogsSideCount: 2,
+  source: 'discogs', discogsSideCount: 2, leftOut: 0,
   sides: [
     { label: 'A', tracks: [t('a1'), t('a2'), t('a3')], durationMs: 3000 },
     { label: 'B', tracks: [t('b1'), t('b2')], durationMs: 2000 },

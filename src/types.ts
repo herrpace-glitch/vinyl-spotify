@@ -52,4 +52,6 @@ export interface VinylRecord {
   source: 'discogs' | 'duration';
   /** Number of sides on Discogs (even if split by length), otherwise null. */
   discogsSideCount: number | null;
+  /** Spotify tracks that aren't on the vinyl release (deluxe extras, demos, bonus tracks) and won't play. */
+  leftOut: number;
 }

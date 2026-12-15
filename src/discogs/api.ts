@@ -20,6 +20,21 @@ async function get(path: string, params: Record<string, string>, token: string):
   return res.json();
 }
 
+// Words that mark an edition rather than the album itself.
+const EDITION = /\b(deluxe|edition|remaster(ed)?|expanded|anniversary|legacy|super|bonus|reissue|special|collector'?s?|version|mono|stereo|\d{4}\s+mix)\b/i;
+
+/**
+ * The album title without edition suffixes, to find the original vinyl release:
+ * "Abbey Road (Remastered)" → "Abbey Road", "Back In Black - 2003 Remaster" → "Back In Black".
+ * Brackets without such words stay: "(What's the Story) Morning Glory?".
+ */
+export function baseAlbumTitle(name: string): string {
+  let t = name;
+  t = t.replace(/\s*[([][^)\]]*[)\]]/g, (m) => (EDITION.test(m) ? '' : m));
+  t = t.replace(/\s+[-–]\s+(.*)$/, (m, rest: string) => (EDITION.test(rest) ? '' : m));
+  return t.trim() || name;
+}
+
 export interface DiscogsResult { tracks: DiscogsTrack[]; url: string }
 
 /**
@@ -28,7 +43,7 @@ export interface DiscogsResult { tracks: DiscogsTrack[]; url: string }
  * No match or no sides → null.
  */
 export async function findVinylTracklist(artist: string, album: string, token: string): Promise<DiscogsResult | null> {
-  const query = { artist, release_title: album, per_page: '5' };
+  const query = { artist, release_title: baseAlbumTitle(album), per_page: '5' };
 
   const masters = await get('/database/search', { ...query, type: 'master' }, token);
   const master = masters.results?.[0];
