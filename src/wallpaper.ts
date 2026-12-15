@@ -26,12 +26,8 @@ export function locate(
   return { sideIndex: -1, uri: null };
 }
 
-/** For the centered layout: first half of the sides on the left, the rest on the right (A | B, or A B | C D). */
-export function splitColumns(sideCount: number): [number[], number[]] {
-  const leftCount = Math.ceil(sideCount / 2);
-  const all = Array.from({ length: sideCount }, (_, i) => i);
-  return [all.slice(0, leftCount), all.slice(leftCount)];
-}
+export { splitColumns } from './layouts';
+import { splitColumns } from './layouts';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', ...children: (Node | string)[]) {
   const node = document.createElement(tag);

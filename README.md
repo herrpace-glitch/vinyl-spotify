@@ -25,6 +25,7 @@ All keys stay in the user’s own browser only.
 - **Crate:** 3 of the last 5 records you played here, plus 2 random picks from your saved albums. Swipe to flip through.
 - **Start:** if an album is playing in Spotify, the app opens on that side. Otherwise you see the crate.
 - **Player:** tap the record to pause or play. Tap a side to put it on. At the end of a side the app stops and waits for you to flip.
+- **Views:** while playing, swipe or use the arrow keys to page through three views: classic, record left with the sides on the right, and record in the middle with side A left and side B right. In the wide views the header fades out after a few seconds.
 
 ### Adding friends (owner)
 

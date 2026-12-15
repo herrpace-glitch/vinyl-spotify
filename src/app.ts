@@ -8,6 +8,8 @@ import { loadSavedAlbums, cachedAlbums, crateSelection } from './library/crate';
 import { getStack, pushStack } from './library/stack';
 import { SidePlayer, type PlayerSnapshot } from './player/sidePlayer';
 import { requestPersistence, logLaunch } from './storage';
+import { LAYOUTS, LAYOUT_NAMES, type Layout, stepLayout, swipeDirection, savedLayout, saveLayout, splitColumns } from './layouts';
+import { baseAlbumTitle } from './discogs/api';
 import type { SpotifyAlbum, SpotifyTrack, DiscogsTrack, VinylRecord, Device } from './types';
 
 // ---------- small DOM helper ----------
@@ -34,6 +36,8 @@ const fmt = (ms: number) => {
 };
 
 function show(...children: Child[]) {
+  document.body.classList.remove('wide-player', 'idle');
+  playingActive = false;
   root.replaceChildren(...nodes(children));
   // iOS sometimes carries the scroll position over into the new view.
   const top = () => { window.scrollTo(0, 0); if (document.scrollingElement) document.scrollingElement.scrollTop = 0; };
@@ -676,13 +680,101 @@ function renderPlaying() {
       backButton));
   message = h('p', { className: 'quiet msg' });
   listBox = h('div', {});
-  show(
-    header(),
-    h('div', { className: 'disc-wrap' }, disc),
-    albumLine,
-    card,
-    message, listBox,
-  );
+  leftBox = h('div', { className: 'wall-right wall-col-left' });
+  rightBox = h('div', { className: 'wall-right wall-col-right' });
+  albumName = h('div', { className: 'now-album' }, h('h2', {}, baseAlbumTitle(album.name)), h('p', { className: 'quiet' }, album.artists.join(', ')));
+  classicAlbum = albumLine;
+  arrange();
+}
+
+// ---------- player layouts: page through them by swiping or with the arrow keys ----------
+let layout: Layout = savedLayout();
+let leftBox: HTMLElement;
+let rightBox: HTMLElement;
+let albumName: HTMLElement;
+let classicAlbum: HTMLElement;
+let playingActive = false;
+let suppressClickUntil = 0;
+let idleTimer: ReturnType<typeof setTimeout> | undefined;
+
+function layoutDots() {
+  return h('div', { className: 'layout-dots', role: 'group', 'aria-label': 'View' },
+    ...LAYOUTS.map((l) => h('button', {
+      'aria-label': LAYOUT_NAMES[l], 'aria-pressed': String(l === layout),
+      onclick: () => setLayout(l),
+    })));
+}
+
+/** Puts the player parts into the chosen layout. The parts (record, card, lists) stay the same objects. */
+function arrange() {
+  const discWrap = h('div', { className: 'disc-wrap' }, disc);
+  if (layout === 'classic') {
+    show(header(), discWrap, classicAlbum, card, message, listBox, layoutDots());
+  } else if (layout === 'side') {
+    show(header(), h('div', { className: 'wall player-wall' },
+      h('div', { className: 'wall-left' }, h('div', { className: 'wall-disc' }, discWrap), albumName, card, message),
+      leftBox), layoutDots());
+  } else {
+    show(header(), h('div', { className: 'wall wall-center player-wall' },
+      leftBox,
+      h('div', { className: 'wall-left' }, h('div', { className: 'wall-disc' }, discWrap), albumName, card, message),
+      rightBox), layoutDots());
+  }
+  document.body.classList.toggle('wide-player', layout !== 'classic');
+  playingActive = true;
+  wakeUp();
+  if (loaded) updatePlaying(player.snapshot);
+}
+
+function setLayout(next: Layout) {
+  if (next === layout) return;
+  layout = next;
+  saveLayout(next);
+  arrange();
+}
+
+/** In the wide layouts the header and the dots fade out after a few quiet seconds. */
+function wakeUp() {
+  document.body.classList.remove('idle');
+  clearTimeout(idleTimer);
+  if (layout !== 'classic' && playingActive) idleTimer = setTimeout(() => document.body.classList.add('idle'), 3000);
+}
+
+let swipeStart: { x: number; y: number } | null = null;
+document.addEventListener('pointerdown', (e) => { swipeStart = { x: e.clientX, y: e.clientY }; wakeUp(); });
+document.addEventListener('pointermove', () => wakeUp());
+document.addEventListener('pointerup', (e) => {
+  if (!playingActive || !swipeStart) return;
+  const dir = swipeDirection(e.clientX - swipeStart.x, e.clientY - swipeStart.y);
+  swipeStart = null;
+  if (dir === 0) return;
+  suppressClickUntil = Date.now() + 400; // a swipe is not a tap on the record or a side
+  setLayout(stepLayout(layout, dir));
+});
+document.addEventListener('click', (e) => {
+  if (Date.now() < suppressClickUntil) { e.stopPropagation(); e.preventDefault(); }
+}, true);
+document.addEventListener('keydown', (e) => {
+  wakeUp();
+  if (!playingActive || (e.target as HTMLElement)?.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') setLayout(stepLayout(layout, 1));
+  if (e.key === 'ArrowLeft') setLayout(stepLayout(layout, -1));
+});
+
+/** Sides as columns for the wide layouts; tap a side to put it on. */
+function wallSides(record: VinylRecord, s: PlayerSnapshot, indices: number[]) {
+  return indices.map((i) => {
+    const side = record.sides[i];
+    return h('section', {
+      className: `wall-side pickable${i === s.sideIndex ? ' current' : ''}`,
+      role: 'button', tabindex: '0', 'aria-label': `Put on side ${side.label}`,
+      onclick: () => pickSide(i),
+    },
+      h('div', { className: 'wall-letter' }, side.label),
+      h('ol', { className: 'wall-tracks' }, ...side.tracks.map((t) =>
+        h('li', { className: i === s.sideIndex && t.uri === s.currentUri ? 'now' : '' },
+          h('span', {}, displayTitle(t.name)), h('span', { className: 'quiet' }, fmt(t.durationMs))))));
+  });
 }
 
 function updatePlaying(s: PlayerSnapshot) {
@@ -715,7 +807,21 @@ function updatePlaying(s: PlayerSnapshot) {
     case 'error': message.textContent = s.message ?? 'Something went wrong.'; break;
     default: message.textContent = s.message ?? '';
   }
-  listBox.replaceChildren(sideList(record, { nowSide: s.sideIndex, nowUri: s.currentUri, onPick: pickSide }));
+  if (layout === 'classic') {
+    listBox.replaceChildren(sideList(record, { nowSide: s.sideIndex, nowUri: s.currentUri, onPick: pickSide }));
+  } else if (layout === 'side') {
+    leftBox.replaceChildren(...wallSides(record, s, record.sides.map((_, i) => i)));
+  } else {
+    const [left, right] = splitColumns(record.sides.length);
+    leftBox.replaceChildren(...wallSides(record, s, left));
+    rightBox.replaceChildren(...wallSides(record, s, right));
+    // both columns as tall as the taller one, so the sides start at the same height
+    leftBox.style.minHeight = rightBox.style.minHeight = '';
+    requestAnimationFrame(() => {
+      const tallest = Math.max(leftBox.offsetHeight, rightBox.offsetHeight);
+      leftBox.style.minHeight = rightBox.style.minHeight = `${tallest}px`;
+    });
+  }
 }
 
 /** Put on a chosen side, like at a turntable. The playing side is not restarted. */
@@ -734,6 +840,7 @@ function flipAnimation() {
 
 /** Tap on the record: pause while playing, play when paused, flip when the side is over. */
 async function onDiscTap() {
+  if (Date.now() < suppressClickUntil) return;
   const s = player.snapshot;
   if (s.status === 'playing') return player.pause();
   if (s.status === 'paused') return player.resume();
