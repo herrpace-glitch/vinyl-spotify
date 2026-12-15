@@ -230,11 +230,19 @@ details.row-item > :not(summary) { margin-bottom: .75rem; }
   backface-visibility: hidden; -webkit-backface-visibility: hidden;
 }
 .side-face.back {
-  transform: rotateX(180deg); width: 100%; padding: 0 1rem; border: 0; border-radius: .75rem;
-  background: var(--ink); color: var(--bg); text-align: left; cursor: pointer; pointer-events: none;
+  transform: rotateX(180deg); width: 100%; padding: 0; border: 0;
+  background: none; color: var(--ink); text-align: left; cursor: pointer; pointer-events: none;
 }
-.side-face.back .side-letter { color: var(--bg); min-width: 0; }
+.side-face.back .side-letter { color: var(--label); }
 .side-card.flipped .side-face.front { pointer-events: none; }
 .side-card.flipped .side-face.back { pointer-events: auto; }
 .msg { min-height: 1.6em; }
 @media (prefers-reduced-motion: reduce) { .side-card-inner { transition: none; } }
+
+/* Version and update note */
+.version { font-size: .8rem; }
+.update-note {
+  display: block; width: 100%; padding: .6rem 1rem; border: 0; border-bottom: 1px solid var(--line);
+  background: var(--bg); color: var(--dust); font: inherit; font-size: .9rem; text-decoration: underline;
+  text-underline-offset: .2em; cursor: pointer;
+}

@@ -644,6 +644,7 @@ let listBox: HTMLElement;
 let card: HTMLElement;
 let backLetter: HTMLElement;
 let backText: HTMLElement;
+let backSub: HTMLElement;
 let backButton: HTMLButtonElement;
 
 function renderPlaying() {
@@ -658,8 +659,9 @@ function renderPlaying() {
   nowTitle = h('div', { className: 'now-title' });
   backLetter = h('div', { className: 'side-letter' });
   backText = h('div', { className: 'now-title' });
+  backSub = h('div', { className: 'side-of' });
   backButton = h('button', { className: 'side-face back', tabindex: '-1', 'aria-hidden': 'true', onclick: onAction },
-    backLetter, h('div', {}, backText)) as HTMLButtonElement;
+    backLetter, h('div', {}, backText, backSub)) as HTMLButtonElement;
   // The song card: front shows side and song, back offers the flip. It turns over in place, nothing moves.
   card = h('div', { className: 'side-card' },
     h('div', { className: 'side-card-inner' },
@@ -691,18 +693,18 @@ function updatePlaying(s: PlayerSnapshot) {
   message.className = s.status === 'error' ? 'error msg' : 'quiet msg';
 
   // What the back of the card offers, if anything
-  let back: { letter: string; text: string } | null = null;
-  if ((s.status === 'sideEnded' || (s.status === 'playing' && s.nearEnd)) && next) back = { letter: next.label, text: `Flip to side ${next.label}` };
-  else if (s.status === 'recordEnded') back = { letter: '', text: 'That’s the record. Pick another one.' };
-  else if (s.status === 'error') back = { letter: side?.label ?? '', text: `Try side ${side?.label ?? ''} again` };
-  if (back) { backLetter.textContent = back.letter; backText.textContent = back.text; }
+  let back: { letter: string; text: string; sub: string } | null = null;
+  if ((s.status === 'sideEnded' || (s.status === 'playing' && s.nearEnd)) && next) {
+    back = { letter: next.label, text: `Flip to side ${next.label}`, sub: s.status === 'sideEnded' ? `Side ${side.label} is over` : `Side ${side.label} is almost over` };
+  } else if (s.status === 'recordEnded') back = { letter: '', text: 'That’s the record', sub: 'Pick another one' };
+  else if (s.status === 'error') back = { letter: side?.label ?? '', text: `Try side ${side?.label ?? ''} again`, sub: '' };
+  if (back) { backLetter.textContent = back.letter; backText.textContent = back.text; backSub.textContent = back.sub; }
   card.classList.toggle('flipped', !!back);
   backButton.tabIndex = back ? 0 : -1;
   backButton.setAttribute('aria-hidden', back ? 'false' : 'true');
 
   switch (s.status) {
     case 'paused': message.textContent = s.message ?? 'Paused. Tap the record to play.'; break;
-    case 'sideEnded': message.textContent = `Side ${side.label} is over.`; break;
     case 'error': message.textContent = s.message ?? 'Something went wrong.'; break;
     default: message.textContent = s.message ?? '';
   }
