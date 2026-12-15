@@ -16,6 +16,8 @@ export interface PlayerSnapshot {
   sideIndex: number;
   currentUri: string | null;
   message?: string;
+  /** The side's last track is in its final seconds: time to offer the flip. */
+  nearEnd?: boolean;
 }
 
 interface Options {
@@ -25,6 +27,8 @@ interface Options {
 }
 
 const END_PROGRESS_MS = 1500;
+/** Offer the flip this long before the side ends; songs usually fade out by then. */
+export const FLIP_OFFER_MS = 20_000;
 const START_GRACE_POLLS = 10; // ~25 s of other music before we report that the side didn't start
 const START_MAX_POLLS = 24;   // ~60 s in total, for speakers that wake up slowly
 const MAX_POLL_ERRORS = 3;
@@ -241,7 +245,9 @@ export class SidePlayer {
     if (state === null) {
       this.emit({ ...this.snap, status: 'paused', message: 'No active Spotify speaker.' });
     } else {
-      this.emit({ ...this.snap, status: state.isPlaying ? 'playing' : 'paused', currentUri: uri, message: undefined });
+      const last = side.tracks[side.tracks.length - 1];
+      const nearEnd = uri === last.uri && last.durationMs - state.progressMs <= FLIP_OFFER_MS;
+      this.emit({ ...this.snap, status: state.isPlaying ? 'playing' : 'paused', currentUri: uri, message: undefined, nearEnd });
     }
     this.schedule();
   }

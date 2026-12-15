@@ -117,6 +117,22 @@ describe('SidePlayer', () => {
     expect(h.last().status).toBe('error');
   });
 
+  it('offers the flip in the last 20 seconds of a side', async () => {
+    const long = { ...record, sides: [
+      { label: 'A', tracks: [{ ...t('a1'), durationMs: 200_000 }, { ...t('a2'), durationMs: 240_000 }], durationMs: 440_000 },
+      record.sides[1],
+    ] };
+    const g = setup();
+    g.player.load(long, 'D');
+    await g.player.playSide(0);
+    await g.poll(g.st('u:a1', true, 195_000));
+    expect(g.last().nearEnd).toBeFalsy();          // first track ending is not the side ending
+    await g.poll(g.st('u:a2', true, 100_000));
+    expect(g.last().nearEnd).toBeFalsy();
+    await g.poll(g.st('u:a2', true, 222_000));
+    expect(g.last()).toMatchObject({ status: 'playing', nearEnd: true });
+  });
+
   it('pause stops Spotify and shows paused', async () => {
     await h.poll(h.st('u:a2', true, 42_000));
     await h.player.pause();

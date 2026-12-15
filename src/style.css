@@ -220,3 +220,21 @@ details.row-item > :not(summary) { margin-bottom: .75rem; }
 .end-links { justify-content: space-between; align-items: center; }
 .end-links .link { display: inline-flex; align-items: center; }
 .links { display: flex; gap: 1.5rem; }
+
+/* Song card: turns over in place to offer the flip, so nothing below moves */
+.side-card { perspective: 900px; height: 4.75rem; margin: .25rem 0; }
+.side-card-inner { position: relative; height: 100%; transform-style: preserve-3d; transition: transform .6s cubic-bezier(.6, 0, .2, 1); }
+.side-card.flipped .side-card-inner { transform: rotateX(180deg); }
+.side-face {
+  position: absolute; inset: 0; display: flex; align-items: center; gap: .9rem;
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+}
+.side-face.back {
+  transform: rotateX(180deg); width: 100%; padding: 0 1rem; border: 0; border-radius: .75rem;
+  background: var(--ink); color: var(--bg); text-align: left; cursor: pointer; pointer-events: none;
+}
+.side-face.back .side-letter { color: var(--bg); min-width: 0; }
+.side-card.flipped .side-face.front { pointer-events: none; }
+.side-card.flipped .side-face.back { pointer-events: auto; }
+.msg { min-height: 1.6em; }
+@media (prefers-reduced-motion: reduce) { .side-card-inner { transition: none; } }

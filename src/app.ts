@@ -639,8 +639,12 @@ let letter: HTMLElement;
 let sideOf: HTMLElement;
 let nowTitle: HTMLElement;
 let message: HTMLElement;
-let action: HTMLButtonElement;
 let listBox: HTMLElement;
+
+let card: HTMLElement;
+let backLetter: HTMLElement;
+let backText: HTMLElement;
+let backButton: HTMLButtonElement;
 
 function renderPlaying() {
   if (!loaded) return;
@@ -652,15 +656,23 @@ function renderPlaying() {
   letter = h('div', { className: 'side-letter', 'aria-live': 'polite' });
   sideOf = h('div', { className: 'side-of' });
   nowTitle = h('div', { className: 'now-title' });
-  message = h('p', { className: 'quiet' });
-  action = h('button', { className: 'primary', onclick: onAction }) as HTMLButtonElement;
+  backLetter = h('div', { className: 'side-letter' });
+  backText = h('div', { className: 'now-title' });
+  backButton = h('button', { className: 'side-face back', tabindex: '-1', 'aria-hidden': 'true', onclick: onAction },
+    backLetter, h('div', {}, backText)) as HTMLButtonElement;
+  // The song card: front shows side and song, back offers the flip. It turns over in place, nothing moves.
+  card = h('div', { className: 'side-card' },
+    h('div', { className: 'side-card-inner' },
+      h('div', { className: 'side-face front' }, letter, h('div', {}, nowTitle, sideOf)),
+      backButton));
+  message = h('p', { className: 'quiet msg' });
   listBox = h('div', {});
   show(
     header(),
     h('div', { className: 'disc-wrap' }, disc),
     albumLine,
-    h('div', { className: 'side-head' }, letter, h('div', {}, nowTitle, sideOf)),
-    message, action, listBox,
+    card,
+    message, listBox,
   );
 }
 
@@ -668,6 +680,7 @@ function updatePlaying(s: PlayerSnapshot) {
   if (!loaded || !disc) return;
   const { record } = loaded;
   const side = record.sides[s.sideIndex];
+  const next = record.sides[s.sideIndex + 1];
   letter.textContent = side?.label ?? '';
   sideOf.textContent = `Side ${s.sideIndex + 1} of ${record.sides.length}`;
   const track = side?.tracks.find((t) => t.uri === s.currentUri);
@@ -675,32 +688,23 @@ function updatePlaying(s: PlayerSnapshot) {
   disc.classList.toggle('spinning', s.status === 'playing');
   disc.classList.toggle('paused', s.status === 'paused' || s.status === 'error');
   disc.setAttribute('aria-label', s.status === 'playing' ? 'Pause' : 'Play');
-  message.className = s.status === 'error' ? 'error' : 'quiet';
+  message.className = s.status === 'error' ? 'error msg' : 'quiet msg';
 
-  const next = record.sides[s.sideIndex + 1];
-  action.hidden = false;
+  // What the back of the card offers, if anything
+  let back: { letter: string; text: string } | null = null;
+  if ((s.status === 'sideEnded' || (s.status === 'playing' && s.nearEnd)) && next) back = { letter: next.label, text: `Flip to side ${next.label}` };
+  else if (s.status === 'recordEnded') back = { letter: '', text: 'That’s the record. Pick another one.' };
+  else if (s.status === 'error') back = { letter: side?.label ?? '', text: `Try side ${side?.label ?? ''} again` };
+  if (back) { backLetter.textContent = back.letter; backText.textContent = back.text; }
+  card.classList.toggle('flipped', !!back);
+  backButton.tabIndex = back ? 0 : -1;
+  backButton.setAttribute('aria-hidden', back ? 'false' : 'true');
+
   switch (s.status) {
-    case 'idle':
-    case 'playing':
-      message.textContent = s.message ?? '';
-      action.hidden = true;
-      break;
-    case 'paused':
-      message.textContent = s.message ?? 'Paused. Tap the record to play.';
-      action.hidden = true;
-      break;
-    case 'sideEnded':
-      message.textContent = `Side ${side.label} is over.`;
-      action.textContent = `Flip to side ${next?.label ?? ''}`;
-      break;
-    case 'recordEnded':
-      message.textContent = 'That’s the record.';
-      action.textContent = 'Pick another record';
-      break;
-    case 'error':
-      message.textContent = s.message ?? 'Something went wrong.';
-      action.textContent = `Try side ${side?.label ?? ''} again`;
-      break;
+    case 'paused': message.textContent = s.message ?? 'Paused. Tap the record to play.'; break;
+    case 'sideEnded': message.textContent = `Side ${side.label} is over.`; break;
+    case 'error': message.textContent = s.message ?? 'Something went wrong.'; break;
+    default: message.textContent = s.message ?? '';
   }
   listBox.replaceChildren(sideList(record, { nowSide: s.sideIndex, nowUri: s.currentUri, onPick: pickSide }));
 }
@@ -732,7 +736,7 @@ async function onAction() {
   const s = player.snapshot;
   if (s.status === 'recordEnded') return renderCrateView();
   if (s.status === 'error') return player.playSide(s.sideIndex);
-  if (s.status === 'sideEnded') {
+  if (s.status === 'sideEnded' || (s.status === 'playing' && s.nearEnd)) {
     flipAnimation();
     await player.flip();
   }
