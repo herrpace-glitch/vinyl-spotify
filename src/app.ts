@@ -460,6 +460,10 @@ const COLORS_KEY = 'vs.shelf.colors';
 let shelfColors: Record<string, string> | null = null;
 let shelfScroll = 0;
 let shelfPicked: string | null = null;
+let shelfScrollY = 0;
+type ShelfView = 'row' | 'stack';
+const SHELF_VIEW_KEY = 'vs.shelf.view';
+const shelfView = (): ShelfView => (localStorage.getItem(SHELF_VIEW_KEY) === 'stack' ? 'stack' : 'row');
 
 function colors(): Record<string, string> {
   if (!shelfColors) {
@@ -522,6 +526,7 @@ function drawShelf(box: HTMLElement, library: SpotifyAlbum[]) {
   }
   const sections = shelfSections(library);
   const known = colors();
+  const stack = shelfView() === 'stack';
   const detail = h('div', { className: 'shelf-detail' });
   const spines = new Map<string, HTMLElement>();
   const byId = new Map(library.map((a) => [a.id, a]));
@@ -533,7 +538,7 @@ function drawShelf(box: HTMLElement, library: SpotifyAlbum[]) {
       const album = byId.get((e.target as HTMLElement).dataset.id!);
       if (album && !colors()[album.id]) colorFromCover(album, e.target as HTMLElement);
     }
-  }, { rootMargin: '0px 600px' }) : null;
+  }, { rootMargin: stack ? '600px 0px' : '0px 600px' }) : null;
 
   const pick = (id: string | null) => {
     shelfPicked = id;
@@ -541,10 +546,15 @@ function drawShelf(box: HTMLElement, library: SpotifyAlbum[]) {
       el.classList.toggle('out', sid === id);
       el.setAttribute('aria-pressed', String(sid === id));
     }
-    drawDetail(detail, id ? byId.get(id) ?? null : null);
+    const album = id ? byId.get(id) ?? null : null;
+    drawDetail(detail, album);
+    if (stack) {
+      // Stacked: the record opens right under its spine.
+      if (album) spines.get(album.id)!.after(detail); else detail.remove();
+    }
   };
 
-  const shelf = h('div', { className: 'shelf' },
+  const shelf = h('div', { className: `shelf${stack ? ' stack' : ''}` },
     ...sections.flatMap((sec) => [
       ...sec.albums.map((album, i) => {
         const spine = h('button', {
@@ -552,7 +562,8 @@ function drawShelf(box: HTMLElement, library: SpotifyAlbum[]) {
           'aria-label': `${album.artists.join(', ')}, ${album.name}`,
           onclick: () => pick(shelfPicked === album.id ? null : album.id),
         }, h('span', { className: 'spine-artist' }, album.artists[0] ?? ''), h('span', { className: 'spine-title' }, album.name));
-        spine.style.width = `${spineWidth(album)}px`;
+        if (stack) spine.style.height = `${spineWidth(album) + 4}px`;
+        else spine.style.width = `${spineWidth(album)}px`;
         spine.classList.add(`size-${recordSize(album)}`);
         if (i === 0) { spine.classList.add('first'); spine.id = `shelf-${sec.letter}`; spine.dataset.letter = sec.letter; }
         paintSpine(spine, known[album.id] ?? fallbackColor(album.id));
@@ -561,12 +572,15 @@ function drawShelf(box: HTMLElement, library: SpotifyAlbum[]) {
         return spine;
       }),
     ]));
-  const letters = h('nav', { className: 'shelf-letters', 'aria-label': 'Jump to letter' },
+  const letters = h('nav', { className: `shelf-letters${stack ? ' stack' : ''}`, 'aria-label': 'Jump to letter' },
     ...sections.map((sec) => h('button', {
       'aria-label': `Jump to ${sec.letter}`, 'data-letter': sec.letter,
       onclick: () => {
         const el = document.getElementById(`shelf-${sec.letter}`);
-        if (el) shelf.scrollTo({ left: el.offsetLeft - shelf.offsetLeft - 8, behavior: reducedMotion() ? 'auto' : 'smooth' });
+        const behavior = reducedMotion() ? 'auto' : 'smooth';
+        if (!el) return;
+        if (stack) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 16, behavior });
+        else shelf.scrollTo({ left: el.offsetLeft - shelf.offsetLeft - 8, behavior });
       },
     }, sec.letter)));
 
@@ -574,10 +588,15 @@ function drawShelf(box: HTMLElement, library: SpotifyAlbum[]) {
   const firsts = [...shelf.querySelectorAll<HTMLElement>('.spine.first')];
   let marked = '';
   const mark = () => {
-    const x = shelf.scrollLeft + 8;
     let cur = firsts[0]?.dataset.letter ?? '';
-    for (const el of firsts) if (el.offsetLeft - shelf.offsetLeft <= x) cur = el.dataset.letter!;
-    if (shelf.scrollLeft + shelf.clientWidth >= shelf.scrollWidth - 2) cur = firsts[firsts.length - 1]?.dataset.letter ?? cur;
+    if (stack) {
+      for (const el of firsts) if (el.getBoundingClientRect().top <= 24) cur = el.dataset.letter!;
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) cur = firsts[firsts.length - 1]?.dataset.letter ?? cur;
+    } else {
+      const x = shelf.scrollLeft + 8;
+      for (const el of firsts) if (el.offsetLeft - shelf.offsetLeft <= x) cur = el.dataset.letter!;
+      if (shelf.scrollLeft + shelf.clientWidth >= shelf.scrollWidth - 2) cur = firsts[firsts.length - 1]?.dataset.letter ?? cur;
+    }
     if (cur === marked) return;
     marked = cur;
     for (const b of letters.querySelectorAll<HTMLElement>('button')) {
@@ -585,14 +604,31 @@ function drawShelf(box: HTMLElement, library: SpotifyAlbum[]) {
     }
   };
   let raf = 0;
-  shelf.addEventListener('scroll', () => {
-    shelfScroll = shelf.scrollLeft;
-    cancelAnimationFrame(raf);
-    raf = requestAnimationFrame(mark);
-  }, { passive: true });
+  const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(mark); };
+  if (stack) {
+    const onScroll = () => {
+      if (!shelf.isConnected) return window.removeEventListener('scroll', onScroll);
+      shelfScrollY = window.scrollY;
+      later();
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+  } else {
+    shelf.addEventListener('scroll', () => { shelfScroll = shelf.scrollLeft; later(); }, { passive: true });
+  }
 
-  box.replaceChildren(shelf, letters, detail);
-  shelf.scrollLeft = shelfScroll;
+  const viewSwitch = h('div', { className: 'shelf-view', role: 'group', 'aria-label': 'Shelf view' },
+    ...(['row', 'stack'] as const).map((v) => h('button', {
+      className: 'link', 'aria-pressed': String(shelfView() === v),
+      onclick: () => {
+        if (shelfView() === v) return;
+        localStorage.setItem(SHELF_VIEW_KEY, v);
+        shelfScrollY = 0;
+        drawShelf(box, library);
+      },
+    }, v === 'row' ? 'Side by side' : 'Stacked')));
+
+  box.replaceChildren(...nodes([viewSwitch, shelf, letters, stack ? null : detail]));
+  if (stack) window.scrollTo(0, shelfScrollY); else shelf.scrollLeft = shelfScroll;
   mark();
   pick(shelfPicked && byId.has(shelfPicked) ? shelfPicked : null);
 }

@@ -398,3 +398,29 @@ body.design-letter .label-letter { display: grid; }
 /* Shelf: sleeves as tall as their record */
 .spine.size-10 { height: calc((100% - 1.5rem) * .83); }
 .spine.size-7 { height: calc((100% - 1.5rem) * .58); }
+
+/* Shelf view switch */
+.shelf-view { display: flex; justify-content: flex-end; gap: 1rem; margin-bottom: -.5rem; }
+.shelf-view .link { font-size: .9rem; color: #8c7f6e; text-decoration: none; }
+.shelf-view .link[aria-pressed=true] { color: var(--ink); text-decoration: underline; text-underline-offset: .25em; }
+
+/* Stacked shelf: the sleeves lie across, scroll down, letters on the right */
+.shelf.stack {
+  flex-direction: column; align-items: flex-start; height: auto; overflow: visible;
+  padding: 0 2.25rem 0 0; margin-top: 1.25rem; border-bottom: 0; border-left: 2px solid #b9ab94;
+}
+.shelf.stack .spine {
+  writing-mode: horizontal-tb; width: 100%; padding: 0 .7rem; gap: .6rem; justify-content: flex-start;
+  border-radius: 0 2px 2px 0; font-size: .72rem; text-align: left;
+}
+.shelf.stack .spine.size-10 { width: 83%; }
+.shelf.stack .spine.size-7 { width: 58%; }
+.shelf.stack .spine-title { overflow: hidden; text-overflow: ellipsis; }
+.shelf.stack .spine.first:not(:first-child) { margin-left: 0; margin-top: 10px; }
+.shelf.stack .spine.out { transform: translateX(1rem); }
+.shelf.stack .shelf-detail { width: 100%; margin: .75rem 0 1rem .75rem; }
+.shelf-letters.stack {
+  position: fixed; right: .2rem; top: 50%; transform: translateY(-50%); z-index: 5;
+  flex-direction: column; flex-wrap: nowrap; margin: 0;
+}
+.shelf-letters.stack button { min-height: min(1.4rem, 3.2vh); min-width: 1.8rem; font-size: .85rem; }
