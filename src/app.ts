@@ -7,6 +7,7 @@ import { findTrackUri } from './record/findTrack';
 import { loadSavedAlbums, cachedAlbums, crateSelection } from './library/crate';
 import { getStack, pushStack } from './library/stack';
 import { SidePlayer, type PlayerSnapshot } from './player/sidePlayer';
+import { requestPersistence, logLaunch } from './storage';
 import type { SpotifyAlbum, SpotifyTrack, DiscogsTrack, VinylRecord, Device } from './types';
 
 // ---------- small DOM helper ----------
@@ -71,6 +72,7 @@ let unsubscribe: (() => void) | null = null;
 export async function startApp(el: HTMLElement) {
   root = el;
   document.title = APP_NAME;
+  logLaunch(isStandalone(), await requestPersistence());
   try {
     if (await handleRedirect(new URL(location.href))) history.replaceState(null, '', redirectUri());
   } catch (e) {
@@ -218,7 +220,12 @@ function discogsRow() {
       h('p', { className: 'quiet' }, `Key saved (…${t.slice(-4)}).`),
       h('div', { className: 'links' },
         h('button', { className: 'link', onclick: drawForm }, 'Change'),
-        h('button', { className: 'link', onclick: () => { setDiscogsToken(null); drawForm(); status.textContent = 'Off'; } }, 'Remove'),
+        h('button', { className: 'link', onclick: (e: Event) => {
+          // Two taps, so a mis-tap next to “Change” can’t delete the key.
+          const btn = e.currentTarget as HTMLButtonElement;
+          if (btn.dataset.armed !== '1') { btn.dataset.armed = '1'; btn.textContent = 'Tap again to remove'; return; }
+          setDiscogsToken(null); drawForm(); status.textContent = 'Off';
+        } }, 'Remove'),
       ),
     );
   };

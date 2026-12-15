@@ -2,6 +2,7 @@
 import { clientId, redirectUri } from './config';
 import { startLogin, handleRedirect, isLoggedIn, logout } from './spotify/auth';
 import { spotifyFetch } from './spotify/http';
+import { launchLog } from './storage';
 
 interface DeviceJson { id: string | null; name: string; type: string; is_active: boolean; is_restricted: boolean }
 
@@ -21,7 +22,7 @@ export async function runSmoketest(root: HTMLElement) {
     write(`${label}: ${res.status} ${body.slice(0, 400)}`, res.ok ? 'ok' : 'err');
   };
 
-  root.replaceChildren(el('h1', {}, 'Spotify on Vinyl: Diagnostics'));
+  root.replaceChildren(el('h1', {}, 'Spotify on Vinyl: Diagnostics'), storageReport());
 
   if (!clientId()) {
     root.append(el('p', { className: 'err' }, 'No Spotify Client ID. Set it up on the start page.'));
@@ -97,4 +98,16 @@ export async function runSmoketest(root: HTMLElement) {
     log,
   );
   await loadDevices();
+}
+
+/** What was in storage at the last launches. Shows whether only the Discogs key went missing or everything. */
+function storageReport() {
+  const yes = (b: boolean) => (b ? 'yes' : 'no');
+  const rows = launchLog().map((l) => el('li', {},
+    `${new Date(l.at).toLocaleString()}  ${l.homeScreen ? 'home screen app' : 'browser'}  signed in: ${yes(l.signedIn)}  Discogs key: ${yes(l.discogs)}`
+    + (l.persisted === undefined ? '' : `  storage kept: ${yes(l.persisted)}`)));
+  return el('section', {},
+    el('h2', {}, 'Launches'),
+    rows.length ? el('ul', { className: 'log' }, ...rows) : el('p', {}, 'No launches recorded yet.'),
+  );
 }
