@@ -26,6 +26,13 @@ export function locate(
   return { sideIndex: -1, uri: null };
 }
 
+/** For the centered layout: first half of the sides on the left, the rest on the right (A | B, or A B | C D). */
+export function splitColumns(sideCount: number): [number[], number[]] {
+  const leftCount = Math.ceil(sideCount / 2);
+  const all = Array.from({ length: sideCount }, (_, i) => i);
+  return [all.slice(0, leftCount), all.slice(leftCount)];
+}
+
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', ...children: (Node | string)[]) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -44,7 +51,8 @@ async function loadRecord(album: SpotifyAlbum): Promise<VinylRecord> {
   return buildRecord(tracks, discogs, 'vinyl');
 }
 
-export function runWallpaper(root: HTMLElement) {
+/** layout 'side': record left, sides right. 'center': record in the middle, side A left, side B right. */
+export function runWallpaper(root: HTMLElement, layout: 'side' | 'center' = 'side') {
   document.title = APP_NAME;
   document.body.classList.add('wall-mode');
   if (!isLoggedIn()) return renderSignIn(root);
@@ -72,12 +80,25 @@ export function runWallpaper(root: HTMLElement) {
       }));
       return el('section', 'wall-side', el('div', 'wall-letter', s.label), list);
     });
-    root.replaceChildren(el('div', 'wall',
-      el('div', 'wall-left',
-        el('div', 'wall-disc', disc),
-        el('h2', 'wall-album', baseAlbumTitle(album.name)),
-        el('p', 'quiet wall-artist', album.artists.join(', '))),
-      el('div', 'wall-right', ...sides)));
+    const recordColumn = el('div', 'wall-left',
+      el('div', 'wall-disc', disc),
+      el('h2', 'wall-album', baseAlbumTitle(album.name)),
+      el('p', 'quiet wall-artist', album.artists.join(', ')));
+    if (layout === 'center') {
+      const [left, right] = splitColumns(sides.length);
+      root.replaceChildren(el('div', 'wall wall-center',
+        el('div', 'wall-right wall-col-left', ...left.map((i) => sides[i])),
+        recordColumn,
+        el('div', 'wall-right wall-col-right', ...right.map((i) => sides[i]))));
+      // Both track columns as tall as the taller one, so side A and side B start at the same height.
+      requestAnimationFrame(() => {
+        const cols = [...root.querySelectorAll<HTMLElement>('.wall-col-left, .wall-col-right')];
+        const tallest = Math.max(...cols.map((c) => c.offsetHeight));
+        cols.forEach((c) => { c.style.minHeight = `${tallest}px`; });
+      });
+    } else {
+      root.replaceChildren(el('div', 'wall', recordColumn, el('div', 'wall-right', ...sides)));
+    }
     view = { disc, sides, rows };
     shownAlbumId = album.id;
   };

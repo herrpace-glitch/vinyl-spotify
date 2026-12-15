@@ -269,6 +269,18 @@ body.wall-mode .credit, body.wall-mode .update-note { display: none; }
 .wall-tracks { list-style: none; margin: 0; padding: 0; font-size: clamp(.95rem, 1.25vw, 1.25rem); }
 .wall-tracks li { display: flex; justify-content: space-between; gap: 1.5rem; padding: .2em 0; }
 .wall-tracks li.now { color: var(--label); font-weight: 600; }
+/* Centered layout: side A | record | side B */
+.wall-center { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 4vw; padding: 6vh 4vw; }
+.wall-center .wall-disc { width: min(42vw, 68vh); }
+.wall-center .wall-side { grid-template-columns: 1fr; gap: .6rem; }
+.wall-center .wall-right { justify-content: flex-start; }
+.wall-center .wall-col-left .wall-letter { text-align: right; }
+.wall-center .wall-col-left .wall-tracks li { flex-direction: row-reverse; }
+.wall-center .wall-col-left .wall-tracks li span:first-child { text-align: right; }
+@media (max-aspect-ratio: 1/1) {
+  .wall-center { grid-template-columns: 1fr; }
+  .wall-center .wall-left { order: -1; }
+}
 @media (max-aspect-ratio: 1/1) {
   .wall { grid-template-columns: 1fr; height: auto; min-height: 100vh; }
   .wall-disc { width: min(70vw, 45vh); }

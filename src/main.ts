@@ -7,7 +7,7 @@ import { versionLabel, newerVersion } from './version';
 const root = document.getElementById('app')!;
 const params = new URLSearchParams(location.search);
 if (params.has('diagnose')) runSmoketest(root);
-else if (params.has('wallpaper')) runWallpaper(root);
+else if (params.has('wallpaper')) runWallpaper(root, params.get('wallpaper') === 'center' ? 'center' : 'side');
 else startApp(root);
 
 // Version in the footer, and a quiet note when a newer version is online.
