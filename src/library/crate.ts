@@ -94,13 +94,10 @@ export function strongRandom(): number {
   return buf[0] / 2 ** 32;
 }
 
-const artistOf = (a: SpotifyAlbum) => (a.artists[0] ?? '').toLowerCase() || `#${a.id}`;
-
 /**
  * The crate: 3 of the last 5 records you played, then random picks from your library up to 5.
- * Random picks choose an artist first, then one of their albums, so every artist has the same chance
- * however many albums they have. They skip artists you played recently and never repeat an artist.
- * Only if there aren't enough artists do further albums fill the gap.
+ * Random picks are uniform over all saved records (albums, singles, compilations): every record
+ * has the same chance, no weighting by artist.
  */
 export function crateSelection(library: SpotifyAlbum[], recent: SpotifyAlbum[], rand: () => number = strongRandom): SpotifyAlbum[] {
   const shuffle = <T>(xs: T[]) => {
@@ -112,28 +109,6 @@ export function crateSelection(library: SpotifyAlbum[], recent: SpotifyAlbum[], 
     return a;
   };
   const picked = shuffle(recent.slice(0, 5)).slice(0, 3);
-  const takenIds = new Set([...recent.slice(0, 5), ...picked].map((a) => a.id));
-  const recentArtists = new Set(recent.slice(0, 5).map(artistOf));
-
-  const byArtist = new Map<string, SpotifyAlbum[]>();
-  for (const a of library) {
-    if (takenIds.has(a.id)) continue;
-    const key = artistOf(a);
-    byArtist.set(key, [...(byArtist.get(key) ?? []), a]);
-  }
-  const fresh = shuffle([...byArtist.keys()].filter((k) => !recentArtists.has(k)));
-  const stale = shuffle([...byArtist.keys()].filter((k) => recentArtists.has(k)));
-
-  const result = [...picked];
-  for (const artist of [...fresh, ...stale]) {
-    if (result.length >= 5) break;
-    const albums = byArtist.get(artist)!;
-    result.push(albums[Math.floor(rand() * albums.length)]);
-  }
-  // Not enough artists: fill with any remaining albums.
-  if (result.length < 5) {
-    const used = new Set(result.map((a) => a.id));
-    result.push(...shuffle(library.filter((a) => !used.has(a.id))).slice(0, 5 - result.length));
-  }
-  return result;
+  const taken = new Set(picked.map((a) => a.id));
+  return [...picked, ...shuffle(library.filter((a) => !taken.has(a.id))).slice(0, 5 - picked.length)];
 }
