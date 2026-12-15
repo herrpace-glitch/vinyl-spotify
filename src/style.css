@@ -315,3 +315,16 @@ body.wide-player.idle { cursor: none; }
 .player-wall { padding-top: 10vh; padding-bottom: 8vh; }
 .player-wall .wall-disc { width: min(40vw, 58vh); }
 .player-wall .side-face { justify-content: center; }
+
+/* Album card: album and artist in front, the flip on the back. Both faces share one grid cell,
+   so the card is as tall as its content and long album names can wrap. */
+.album-card { height: auto; margin: 0 0 .25rem; }
+.album-card .side-card-inner { display: grid; }
+.album-card .side-face { position: relative; inset: auto; grid-area: 1 / 1; }
+.album-card .side-face.front { display: block; text-align: center; }
+.album-card .side-face.front h2 { margin: 0; }
+.album-card .side-face.front p { margin: .25rem 0 0; }
+.album-card .side-face.back { justify-content: center; }
+.player-wall .album-card { width: min(100%, 34rem); margin-top: 3vh; }
+.player-wall .album-card h2 { font-size: clamp(1.6rem, 2.6vw, 2.6rem); }
+.album-card .side-face.back .side-letter { font-size: 2.6rem; }

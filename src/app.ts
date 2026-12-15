@@ -646,9 +646,6 @@ async function putOn(sideIndex: number) {
 
 // ---------- playing ----------
 let disc: HTMLElement;
-let letter: HTMLElement;
-let sideOf: HTMLElement;
-let nowTitle: HTMLElement;
 let message: HTMLElement;
 let listBox: HTMLElement;
 
@@ -664,26 +661,21 @@ function renderPlaying() {
   disc = h('button', { className: 'disc', 'aria-label': 'Pause or play', onclick: onDiscTap },
     h('div', { className: 'label' }, album.imageUrl ? h('img', { src: album.imageUrl, alt: '' }) : null),
     h('span', { className: 'play-hint', 'aria-hidden': 'true' }, '▶'));
-  const albumLine = h('div', { className: 'now-album' }, h('h2', {}, album.name), h('p', { className: 'quiet' }, album.artists.join(', ')));
-  letter = h('div', { className: 'side-letter', 'aria-live': 'polite' });
-  sideOf = h('div', { className: 'side-of' });
-  nowTitle = h('div', { className: 'now-title' });
   backLetter = h('div', { className: 'side-letter' });
   backText = h('div', { className: 'now-title' });
   backSub = h('div', { className: 'side-of' });
   backButton = h('button', { className: 'side-face back', tabindex: '-1', 'aria-hidden': 'true', onclick: onAction },
     backLetter, h('div', {}, backText, backSub)) as HTMLButtonElement;
-  // The song card: front shows side and song, back offers the flip. It turns over in place, nothing moves.
-  card = h('div', { className: 'side-card' },
+  // The album card: front shows album and artist, back offers the flip. It turns over in place, nothing moves.
+  // The playing song stays highlighted in the track list.
+  card = h('div', { className: 'side-card album-card' },
     h('div', { className: 'side-card-inner' },
-      h('div', { className: 'side-face front' }, letter, h('div', {}, nowTitle, sideOf)),
+      h('div', { className: 'side-face front now-album' }, h('h2', {}, baseAlbumTitle(album.name)), h('p', { className: 'quiet' }, album.artists.join(', '))),
       backButton));
   message = h('p', { className: 'quiet msg' });
   listBox = h('div', {});
   leftBox = h('div', { className: 'wall-right wall-col-left' });
   rightBox = h('div', { className: 'wall-right wall-col-right' });
-  albumName = h('div', { className: 'now-album' }, h('h2', {}, baseAlbumTitle(album.name)), h('p', { className: 'quiet' }, album.artists.join(', ')));
-  classicAlbum = albumLine;
   arrange();
 }
 
@@ -691,8 +683,6 @@ function renderPlaying() {
 let layout: Layout = savedLayout();
 let leftBox: HTMLElement;
 let rightBox: HTMLElement;
-let albumName: HTMLElement;
-let classicAlbum: HTMLElement;
 let playingActive = false;
 let suppressClickUntil = 0;
 let idleTimer: ReturnType<typeof setTimeout> | undefined;
@@ -709,15 +699,15 @@ function layoutDots() {
 function arrange() {
   const discWrap = h('div', { className: 'disc-wrap' }, disc);
   if (layout === 'classic') {
-    show(header(), discWrap, classicAlbum, card, message, listBox, layoutDots());
+    show(header(), discWrap, card, message, listBox, layoutDots());
   } else if (layout === 'side') {
     show(header(), h('div', { className: 'wall player-wall' },
-      h('div', { className: 'wall-left' }, h('div', { className: 'wall-disc' }, discWrap), albumName, card, message),
+      h('div', { className: 'wall-left' }, h('div', { className: 'wall-disc' }, discWrap), card, message),
       leftBox), layoutDots());
   } else {
     show(header(), h('div', { className: 'wall wall-center player-wall' },
       leftBox,
-      h('div', { className: 'wall-left' }, h('div', { className: 'wall-disc' }, discWrap), albumName, card, message),
+      h('div', { className: 'wall-left' }, h('div', { className: 'wall-disc' }, discWrap), card, message),
       rightBox), layoutDots());
   }
   document.body.classList.toggle('wide-player', layout !== 'classic');
@@ -782,10 +772,6 @@ function updatePlaying(s: PlayerSnapshot) {
   const { record } = loaded;
   const side = record.sides[s.sideIndex];
   const next = record.sides[s.sideIndex + 1];
-  letter.textContent = side?.label ?? '';
-  sideOf.textContent = `Side ${s.sideIndex + 1} of ${record.sides.length}`;
-  const track = side?.tracks.find((t) => t.uri === s.currentUri);
-  nowTitle.textContent = track ? displayTitle(track.name) : '';
   disc.classList.toggle('spinning', s.status === 'playing');
   disc.classList.toggle('paused', s.status === 'paused' || s.status === 'error');
   disc.setAttribute('aria-label', s.status === 'playing' ? 'Pause' : 'Play');
