@@ -47,6 +47,16 @@ describe('SidePlayer', () => {
     expect(h.last().status).toBe('playing');
   });
 
+  it('still plays the side when Spotify refuses shuffle or repeat (403)', async () => {
+    const g = setup();
+    vi.mocked(g.api.setShuffle).mockRejectedValueOnce(new Error('Shuffle failed (403)'));
+    vi.mocked(g.api.setRepeat).mockRejectedValueOnce(new Error('Repeat failed (403)'));
+    g.player.load(record, 'D');
+    await g.player.playSide(0);
+    expect(g.api.playUris).toHaveBeenCalled();
+    expect(g.last().status).toBe('playing');
+  });
+
   it('ignores an old other track right after starting', async () => {
     await h.poll(h.st('u:alt'));
     expect(h.api.pause).not.toHaveBeenCalled();

@@ -67,10 +67,25 @@ export async function playUris(uris: string[], deviceId: string, from?: PlayFrom
   const body: Record<string, unknown> = { uris };
   if (from?.offsetUri) body.offset = { uri: from.offsetUri };
   if (from?.positionMs != null) body.position_ms = Math.max(0, Math.floor(from.positionMs));
-  await check(await spotifyFetch(`me/player/play?device_id=${encodeURIComponent(deviceId)}`, {
+  const play = () => spotifyFetch(`me/player/play?device_id=${encodeURIComponent(deviceId)}`, {
     method: 'PUT',
     body: JSON.stringify(body),
-  }), 'Play');
+  });
+  let res = await play();
+  if (res.status === 403) {
+    // Often the speaker is asleep or not the active one: wake it, then try once more.
+    const first = await res.clone().text().catch(() => '');
+    if (/not registered|developer dashboard/i.test(first)) return void (await check(res, 'Play'));
+    await spotifyFetch('me/player', { method: 'PUT', body: JSON.stringify({ device_ids: [deviceId], play: false }) }).catch(() => null);
+    await new Promise((r) => setTimeout(r, 600));
+    res = await play();
+    if (res.status === 403) {
+      const err = await check(res, 'Play').catch((e: SpotifyError) => e);
+      throw new SpotifyError(403, (err as SpotifyError).reason ?? '',
+        `Spotify refused to play on this speaker (403). Open Spotify on it once and play anything for a second, or pick another speaker in Settings. (${(err as Error).message})`);
+    }
+  }
+  await check(res, 'Play');
 }
 
 export async function pause(): Promise<void> {

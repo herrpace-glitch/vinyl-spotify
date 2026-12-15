@@ -86,9 +86,8 @@ export class SidePlayer {
     if (!side) return this.finishRecord();
     this.stop();
     const gen = this.generation;
+    await this.quietSettings();
     try {
-      await this.api.setShuffle(false, this.deviceId);
-      await this.api.setRepeat('off', this.deviceId);
       await this.api.playUris(side.tracks.map((t) => t.uri), this.deviceId);
     } catch (e) {
       this.emit({ status: 'error', sideIndex: index, currentUri: null, message: errorText(e) });
@@ -113,13 +112,7 @@ export class SidePlayer {
     if (!this.record?.sides[index]) throw new Error('Side not found');
     this.stop();
     const gen = this.generation;
-    try {
-      await this.api.setShuffle(false, this.deviceId);
-      await this.api.setRepeat('off', this.deviceId);
-    } catch (e) {
-      this.emit({ status: 'error', sideIndex: index, currentUri, message: errorText(e) });
-      return;
-    }
+    await this.quietSettings();
     if (gen !== this.generation) return;
     const uris = this.record.sides[index].tracks.map((t) => t.uri);
     this.sawSideTrack = true;
@@ -129,6 +122,15 @@ export class SidePlayer {
     this.pollErrors = 0;
     this.emit({ status: 'playing', sideIndex: index, currentUri });
     this.schedule();
+  }
+
+  /**
+   * Shuffle and repeat off, so the side plays in order and stops.
+   * Best effort: some speakers refuse these commands (403), the side still plays.
+   */
+  private async quietSettings(): Promise<void> {
+    await this.api.setShuffle(false, this.deviceId).catch(() => {});
+    await this.api.setRepeat('off', this.deviceId).catch(() => {});
   }
 
   /** Pause the side (tap on the record). Keeps watching, so resuming in Spotify is noticed too. */

@@ -69,6 +69,24 @@ describe('spotify api', () => {
     expect(JSON.parse(String(sf.mock.calls[0][1]!.body))).toEqual({ uris: ['u1', 'u2'], offset: { uri: 'u2' }, position_ms: 1234 });
   });
 
+  it('playUris: on 403 wakes the speaker (transfer) and tries once more', async () => {
+    sf.mockResolvedValueOnce(json({ error: { status: 403, message: 'Player command failed: Restriction violated' } }, 403))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await playUris(['u1'], 'DEV');
+    expect(sf.mock.calls.map((c) => c[0])).toEqual(['me/player/play?device_id=DEV', 'me/player', 'me/player/play?device_id=DEV']);
+    expect(JSON.parse(String(sf.mock.calls[1][1]!.body))).toEqual({ device_ids: ['DEV'], play: false });
+  });
+
+  it('playUris: a second 403 explains what to do', async () => {
+    const no = () => json({ error: { status: 403, message: 'Player command failed: Restriction violated' } }, 403);
+    sf.mockResolvedValueOnce(no()).mockResolvedValueOnce(new Response(null, { status: 204 })).mockResolvedValueOnce(no());
+    const err = await playUris(['u1'], 'DEV').catch((e) => e);
+    expect(err).toBeInstanceOf(SpotifyError);
+    expect(err.status).toBe(403);
+    expect(err.message).toMatch(/Spotify refused to play/);
+  });
+
   it('throws SpotifyError with reason NO_ACTIVE_DEVICE', async () => {
     sf.mockResolvedValueOnce(json({ error: { status: 404, message: 'Player command failed', reason: 'NO_ACTIVE_DEVICE' } }, 404));
     const err = await playUris(['x'], 'DEV').catch((e) => e);
