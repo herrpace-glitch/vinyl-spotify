@@ -10,6 +10,7 @@ export function toAlbum(a: any): SpotifyAlbum {
     name: a.name,
     artists: (a.artists ?? []).map((x: any) => x.name),
     imageUrl: a.images?.[0]?.url ?? null,
+    thumbUrl: a.images?.[a.images.length - 1]?.url ?? null,
     totalTracks: a.total_tracks ?? 0,
     albumType: a.album_type,
     year: String(a.release_date ?? '').slice(0, 4),

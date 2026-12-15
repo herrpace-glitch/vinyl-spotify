@@ -11,6 +11,7 @@ import { requestPersistence, logLaunch } from './storage';
 import { LAYOUTS, LAYOUT_NAMES, type Layout, stepLayout, swipeDirection, savedLayout, saveLayout, splitColumns } from './layouts';
 import { baseAlbumTitle } from './discogs/api';
 import { isSingle } from './record/single';
+import { shelfSections, spineWidth, averageColor, inkFor, fallbackColor } from './library/shelf';
 import { forceReload } from './version';
 import type { SpotifyAlbum, SpotifyTrack, DiscogsTrack, VinylRecord, Device } from './types';
 
@@ -123,7 +124,7 @@ function loginCodeImport() {
 }
 
 // ---------- header ----------
-type View = 'crate' | 'find' | 'settings' | 'record';
+type View = 'crate' | 'shelf' | 'find' | 'settings' | 'record';
 
 /** Title and three quiet links. */
 let currentView: View = 'record';
@@ -136,6 +137,7 @@ function header(current: View = 'record') {
     h('h1', {}, h('button', { className: 'title-link', 'aria-label': 'Go to the player', onclick: () => { if (!playingActive) void renderHome(); } }, APP_NAME)),
     h('nav', { className: 'nav', 'aria-label': 'Navigation' },
       link('crate', 'Crate', () => renderCrateView()),
+      link('shelf', 'Shelf', () => renderShelf()),
       link('find', 'Another record', () => renderFind()),
       link('settings', 'Settings', () => renderSettings()),
       h('button', { className: 'nav-link design-switch', 'aria-label': 'Switch design', onclick: switchDesign }, 'Design'),
@@ -452,6 +454,162 @@ function step(box: HTMLElement, dir: 1 | -1) {
     cover.style.transition = '';
     cover.style.transform = '';
   }
+}
+
+// ---------- the shelf: every saved record, spine out, A to Z ----------
+const COLORS_KEY = 'vs.shelf.colors';
+let shelfColors: Record<string, string> | null = null;
+let shelfScroll = 0;
+let shelfPicked: string | null = null;
+
+function colors(): Record<string, string> {
+  if (!shelfColors) {
+    try { shelfColors = JSON.parse(localStorage.getItem(COLORS_KEY) ?? '{}'); } catch { shelfColors = {}; }
+  }
+  return shelfColors!;
+}
+let saveColorsTimer = 0;
+function rememberColor(id: string, color: string) {
+  colors()[id] = color;
+  clearTimeout(saveColorsTimer);
+  saveColorsTimer = window.setTimeout(() => {
+    try { localStorage.setItem(COLORS_KEY, JSON.stringify(colors())); } catch { /* full: colors just get looked at again */ }
+  }, 800);
+}
+
+function paintSpine(spine: HTMLElement, color: string) {
+  spine.style.background = color;
+  spine.classList.toggle('ink-light', inkFor(color) === 'light');
+}
+
+/** Reads the cover's average color once it's near the screen. Stays on the placeholder if the image can't be read. */
+function colorFromCover(album: SpotifyAlbum, spine: HTMLElement) {
+  const url = album.thumbUrl ?? album.imageUrl;
+  if (!url) return;
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    try {
+      const c = document.createElement('canvas');
+      c.width = c.height = 16;
+      const ctx = c.getContext('2d', { willReadFrequently: true })!;
+      ctx.drawImage(img, 0, 0, 16, 16);
+      const color = averageColor(ctx.getImageData(0, 0, 16, 16).data);
+      rememberColor(album.id, color);
+      paintSpine(spine, color);
+    } catch { /* cover not readable: placeholder color stays */ }
+  };
+  img.src = url;
+}
+
+function renderShelf() {
+  leaveAlbum();
+  const box = h('section', { className: 'shelf-section', 'aria-label': 'Shelf' });
+  show(header('shelf'), box);
+  const cached = cachedAlbums();
+  if (cached.length) drawShelf(box, cached); else box.append(h('p', { className: 'quiet' }, 'Setting up the shelf…'));
+  loadSavedAlbums().then((library) => {
+    const changed = library.length !== cached.length || library[0]?.id !== cached[0]?.id;
+    if (box.isConnected && changed) drawShelf(box, library);
+  }).catch((e) => {
+    if (box.isConnected && !cached.length) box.replaceChildren(h('p', { className: 'error' }, (e as Error).message));
+  });
+}
+
+function drawShelf(box: HTMLElement, library: SpotifyAlbum[]) {
+  if (!library.length) {
+    box.replaceChildren(h('p', { className: 'quiet' }, 'Your shelf is empty. Save albums in Spotify and they show up here.'));
+    return;
+  }
+  const sections = shelfSections(library);
+  const known = colors();
+  const detail = h('div', { className: 'shelf-detail' });
+  const spines = new Map<string, HTMLElement>();
+  const byId = new Map(library.map((a) => [a.id, a]));
+
+  const observer = 'IntersectionObserver' in window ? new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      observer!.unobserve(e.target);
+      const album = byId.get((e.target as HTMLElement).dataset.id!);
+      if (album && !colors()[album.id]) colorFromCover(album, e.target as HTMLElement);
+    }
+  }, { rootMargin: '0px 600px' }) : null;
+
+  const pick = (id: string | null) => {
+    shelfPicked = id;
+    for (const [sid, el] of spines) {
+      el.classList.toggle('out', sid === id);
+      el.setAttribute('aria-pressed', String(sid === id));
+    }
+    drawDetail(detail, id ? byId.get(id) ?? null : null, () => pick(null));
+  };
+
+  const shelf = h('div', { className: 'shelf' },
+    ...sections.flatMap((sec) => [
+      h('div', { className: 'shelf-divider', id: `shelf-${sec.letter}`, 'aria-hidden': 'true' }, h('span', {}, sec.letter)),
+      ...sec.albums.map((album) => {
+        const spine = h('button', {
+          className: 'spine', 'data-id': album.id, 'aria-pressed': 'false',
+          'aria-label': `${album.artists.join(', ')}, ${album.name}`,
+          onclick: () => pick(shelfPicked === album.id ? null : album.id),
+        }, h('span', { className: 'spine-artist' }, album.artists[0] ?? ''), h('span', { className: 'spine-title' }, album.name));
+        spine.style.width = `${spineWidth(album)}px`;
+        paintSpine(spine, known[album.id] ?? fallbackColor(album.id));
+        if (!known[album.id]) observer?.observe(spine);
+        spines.set(album.id, spine);
+        return spine;
+      }),
+    ]));
+  shelf.addEventListener('scroll', () => { shelfScroll = shelf.scrollLeft; }, { passive: true });
+
+  const letters = h('nav', { className: 'shelf-letters', 'aria-label': 'Jump to letter' },
+    ...sections.map((sec) => h('button', {
+      'aria-label': `Jump to ${sec.letter}`,
+      onclick: () => {
+        const el = document.getElementById(`shelf-${sec.letter}`);
+        if (el) shelf.scrollTo({ left: el.offsetLeft - shelf.offsetLeft - 8, behavior: reducedMotion() ? 'auto' : 'smooth' });
+      },
+    }, sec.letter)));
+
+  box.replaceChildren(shelf, letters, detail);
+  shelf.scrollLeft = shelfScroll;
+  pick(shelfPicked && byId.has(shelfPicked) ? shelfPicked : null);
+}
+
+function drawDetail(box: HTMLElement, album: SpotifyAlbum | null, putBack: () => void) {
+  if (!album) {
+    box.replaceChildren(h('p', { className: 'quiet' }, 'Scroll along the shelf. Tap a spine to pull the record out, or a letter to jump there.'));
+    return;
+  }
+  const cover = h('button', { className: 'shelf-cover', 'aria-label': `Show the cover of ${album.name} larger`, onclick: () => showCoverLarge(album) },
+    album.imageUrl ? h('img', { src: album.imageUrl, alt: '' }) : h('div', { className: 'noimg' }));
+  box.replaceChildren(
+    h('div', { className: 'shelf-pick' },
+      cover,
+      h('div', {},
+        h('h2', {}, album.name),
+        h('p', { className: 'quiet' }, [album.artists.join(', '), album.year].filter(Boolean).join(', ')),
+      ),
+    ),
+    h('div', { className: 'shelf-actions' },
+      h('button', { className: 'primary', onclick: () => openAlbum(album, null, 'play') }, 'Put it on'),
+      h('button', { className: 'link', onclick: putBack }, 'Back on the shelf'),
+    ),
+  );
+}
+
+/** The cover big, like holding the sleeve. Tap or Escape puts it down. */
+function showCoverLarge(album: SpotifyAlbum) {
+  if (!album.imageUrl) return;
+  const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+  const overlay = h('div', { className: 'cover-large', role: 'dialog', 'aria-label': `Cover of ${album.name}`, onclick: close },
+    h('img', { src: album.imageUrl, alt: `Cover of ${album.name} by ${album.artists.join(', ')}` }),
+    h('p', {}, album.name, h('span', {}, album.artists.join(', '))),
+  );
+  document.addEventListener('keydown', onKey);
+  document.body.append(overlay);
 }
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;

@@ -3,6 +3,8 @@ export interface SpotifyAlbum {
   name: string;
   artists: string[];
   imageUrl: string | null;
+  /** Smallest cover (64 px), for the shelf's spine colors. */
+  thumbUrl?: string | null;
   totalTracks: number;
   /** Spotify's album_type: 'album', 'single' (also EPs) or 'compilation'. */
   albumType?: 'album' | 'single' | 'compilation';
