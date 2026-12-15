@@ -74,7 +74,14 @@ export async function startApp(el: HTMLElement) {
   document.title = APP_NAME;
   logLaunch(isStandalone(), await requestPersistence());
   try {
-    if (await handleRedirect(new URL(location.href))) history.replaceState(null, '', redirectUri());
+    if (await handleRedirect(new URL(location.href))) {
+      // Signed in from the wallpaper view? Go back there.
+      if (localStorage.getItem('vs.returnTo') === 'wallpaper') {
+        localStorage.removeItem('vs.returnTo');
+        return location.replace(`${redirectUri()}?wallpaper`);
+      }
+      history.replaceState(null, '', redirectUri());
+    }
   } catch (e) {
     return renderLogin(String((e as Error).message ?? e));
   }

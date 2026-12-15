@@ -16,6 +16,7 @@ Open https://herrpace-glitch.github.io/vinyl-spotify/
 - **Speaker:** Settings → Speaker → pick one → **Play here**.
 - **On iPhone, like an app:** in Safari, Share → “Add to Home Screen”. If sign-in doesn’t stick there, use Settings → Use on another device.
 - **Tip:** turn off Autoplay in Spotify so it stays quiet after a side.
+- **Wallpaper:** `…/vinyl-spotify/?wallpaper` only shows what plays: the spinning record on the left, the sides on the right. Use it as a desktop background with Plash (Mac) or Lively Wallpaper (Windows). It never controls playback.
 
 All keys stay in the user’s own browser only.
 

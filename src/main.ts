@@ -1,10 +1,13 @@
 import './style.css';
 import { runSmoketest } from './smoketest';
 import { startApp } from './app';
+import { runWallpaper } from './wallpaper';
 import { versionLabel, newerVersion } from './version';
 
 const root = document.getElementById('app')!;
-if (new URLSearchParams(location.search).has('diagnose')) runSmoketest(root);
+const params = new URLSearchParams(location.search);
+if (params.has('diagnose')) runSmoketest(root);
+else if (params.has('wallpaper')) runWallpaper(root);
 else startApp(root);
 
 // Version in the footer, and a quiet note when a newer version is online.
