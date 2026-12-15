@@ -10,7 +10,7 @@ import { SidePlayer, type PlayerSnapshot } from './player/sidePlayer';
 import { requestPersistence, logLaunch } from './storage';
 import { LAYOUTS, LAYOUT_NAMES, type Layout, stepLayout, swipeDirection, savedLayout, saveLayout, splitColumns } from './layouts';
 import { baseAlbumTitle } from './discogs/api';
-import { isSingle } from './record/single';
+import { recordSize, rememberSize, type RecordSize } from './record/size';
 import { shelfSections, spineWidth, averageColor, inkFor, fallbackColor } from './library/shelf';
 import { forceReload } from './version';
 import type { SpotifyAlbum, SpotifyTrack, DiscogsTrack, VinylRecord, Device } from './types';
@@ -60,6 +60,7 @@ interface Loaded {
   now: NowPlaying | null;
   tracks: SpotifyTrack[];
   discogs: DiscogsTrack[] | null;
+  size: RecordSize;
   discogsUrl: string | null;
   discogsNote: string | null;
   mode: 'vinyl' | 'halves';
@@ -540,7 +541,7 @@ function drawShelf(box: HTMLElement, library: SpotifyAlbum[]) {
       el.classList.toggle('out', sid === id);
       el.setAttribute('aria-pressed', String(sid === id));
     }
-    drawDetail(detail, id ? byId.get(id) ?? null : null, () => pick(null));
+    drawDetail(detail, id ? byId.get(id) ?? null : null);
   };
 
   const shelf = h('div', { className: 'shelf' },
@@ -553,6 +554,7 @@ function drawShelf(box: HTMLElement, library: SpotifyAlbum[]) {
           onclick: () => pick(shelfPicked === album.id ? null : album.id),
         }, h('span', { className: 'spine-artist' }, album.artists[0] ?? ''), h('span', { className: 'spine-title' }, album.name));
         spine.style.width = `${spineWidth(album)}px`;
+        spine.classList.add(`size-${recordSize(album)}`);
         paintSpine(spine, known[album.id] ?? fallbackColor(album.id));
         if (!known[album.id]) observer?.observe(spine);
         spines.set(album.id, spine);
@@ -575,9 +577,9 @@ function drawShelf(box: HTMLElement, library: SpotifyAlbum[]) {
   pick(shelfPicked && byId.has(shelfPicked) ? shelfPicked : null);
 }
 
-function drawDetail(box: HTMLElement, album: SpotifyAlbum | null, putBack: () => void) {
+function drawDetail(box: HTMLElement, album: SpotifyAlbum | null) {
   if (!album) {
-    box.replaceChildren(h('p', { className: 'quiet' }, 'Scroll along the shelf. Tap a spine to pull the record out, or a letter to jump there.'));
+    box.replaceChildren(h('p', { className: 'quiet' }, 'Scroll along the shelf. Tap a spine to pull the record out (tap again to put it back), or a letter to jump there.'));
     return;
   }
   const cover = h('button', { className: 'shelf-cover', 'aria-label': `Show the cover of ${album.name} larger`, onclick: () => showCoverLarge(album) },
@@ -587,12 +589,11 @@ function drawDetail(box: HTMLElement, album: SpotifyAlbum | null, putBack: () =>
       cover,
       h('div', {},
         h('h2', {}, album.name),
-        h('p', { className: 'quiet' }, [album.artists.join(', '), album.year].filter(Boolean).join(', ')),
+        h('p', { className: 'quiet' }, [album.artists.join(', '), album.year, recordSize(album) === 12 ? '' : `${recordSize(album)}-inch`].filter(Boolean).join(', ')),
       ),
     ),
     h('div', { className: 'shelf-actions' },
       h('button', { className: 'primary', onclick: () => openAlbum(album, null, 'play') }, 'Put it on'),
-      h('button', { className: 'link', onclick: putBack }, 'Back on the shelf'),
     ),
   );
 }
@@ -657,13 +658,14 @@ async function openAlbum(album: SpotifyAlbum, now: NowPlaying | null = null, mod
     let discogs: DiscogsTrack[] | null = null;
     let discogsUrl: string | null = null;
     let discogsNote: string | null = null;
+    let discogsSize: RecordSize | null = null;
     const token = getDiscogsToken();
     if (!token) {
       discogsNote = 'Split by length. Add Discogs in Settings for the real sides.';
     } else {
       try {
         const found = await findVinylTracklist(album.artists[0] ?? '', album.name, token);
-        if (found) { discogs = found.tracks; discogsUrl = found.url; }
+        if (found) { discogs = found.tracks; discogsUrl = found.url; discogsSize = found.size; }
         else discogsNote = 'No vinyl release on Discogs, so split by length.';
       } catch (e) {
         discogsNote = `Discogs not reachable (${(e as Error).message}), so split by length.`;
@@ -671,7 +673,8 @@ async function openAlbum(album: SpotifyAlbum, now: NowPlaying | null = null, mod
     }
     const record = buildRecord(tracks, discogs, 'vinyl');
     if (discogs && record.source === 'duration') discogsNote = 'Discogs tracks didn’t match Spotify, so split by length.';
-    loaded = { album, now, tracks, discogs, discogsUrl, discogsNote, mode: 'vinyl', record };
+    if (discogsSize) rememberSize(album.id, discogsSize);
+    loaded = { album, now, tracks, discogs, discogsUrl, discogsNote, mode: 'vinyl', record, size: recordSize(album, discogsSize) };
     await refreshDevices();
     if (mode === 'play' && deviceId) return putOn(0);
     if (mode === 'continue') {
@@ -822,8 +825,8 @@ let backButton: HTMLButtonElement;
 
 function renderPlaying() {
   if (!loaded) return;
-  const { album } = loaded;
-  disc = h('button', { className: `disc${isSingle(album) ? ' single' : ''}`, 'aria-label': 'Pause or play', onclick: onDiscTap },
+  const { album, size } = loaded;
+  disc = h('button', { className: `disc${size === 7 ? ' single' : size === 10 ? ' ten' : ''}`, 'aria-label': 'Pause or play', onclick: onDiscTap },
     h('div', { className: 'label' }, album.imageUrl ? h('img', { src: album.imageUrl, alt: '' }) : null,
       labelLetter = h('span', { className: 'label-letter', 'aria-hidden': 'true' })),
     h('span', { className: 'play-hint', 'aria-hidden': 'true' }, '▶'));

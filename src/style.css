@@ -394,3 +394,10 @@ body.design-letter .label-letter { display: grid; }
 .cover-large p span { display: block; font-weight: 400; color: var(--dust); }
 @keyframes cover-in { from { opacity: 0; transform: scale(.96); } }
 @media (prefers-reduced-motion: reduce) { .spine, .cover-large { transition: none; animation: none; } }
+
+/* 10-inch: between the 12-inch and the 7-inch, same label size as a 12-inch, 33⅓ rpm */
+.disc.ten { width: 83%; margin: 8.5% auto; }
+.disc.ten .label { inset: 29.5%; }
+/* Shelf: sleeves as tall as their record */
+.spine.size-10 { height: calc((100% - 1.5rem) * .83); }
+.spine.size-7 { height: calc((100% - 1.5rem) * .58); }

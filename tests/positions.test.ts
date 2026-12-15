@@ -51,6 +51,19 @@ describe('findVinylTracklist', () => {
     expect(String(f.mock.calls[0][0])).toContain('token=TOK');
   });
 
+  it('reads the size: from the master search result, or from the vinyl release', async () => {
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(json({ results: [{ id: 1, format: ['Vinyl', '10"', 'EP'] }] }))
+      .mockResolvedValueOnce(json({ tracklist: [{ position: 'A1', title: 'x' }, { position: 'B1', title: 'y' }] }));
+    expect((await findVinylTracklist('A', 'B', 'T'))?.size).toBe(10);
+    vi.restoreAllMocks();
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(json({ results: [] }))
+      .mockResolvedValueOnce(json({ results: [{ id: 99 }] }))
+      .mockResolvedValueOnce(json({ formats: [{ name: 'Vinyl', descriptions: ['7"', 'Single'] }], tracklist: [{ position: 'A', title: 'x' }, { position: 'B', title: 'y' }] }));
+    expect((await findVinylTracklist('A', 'B', 'T'))?.size).toBe(7);
+  });
+
   it('no match → null', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json({ results: [] }));
     expect(await findVinylTracklist('A', 'B', 'T')).toBeNull();

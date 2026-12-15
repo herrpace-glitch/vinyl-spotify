@@ -1,5 +1,5 @@
 import type { SpotifyAlbum } from '../types';
-import { isSingle } from '../record/single';
+import { recordSize } from '../record/size';
 
 /** Shelf order: artist without a leading "The", then title. Case and accents don't count. */
 export function sortKey(album: SpotifyAlbum): string {
@@ -26,9 +26,11 @@ export function shelfSections(albums: SpotifyAlbum[]): ShelfSection[] {
   return sections.sort((x, y) => (x.letter === '#' ? -1 : y.letter === '#' ? 1 : 0));
 }
 
-/** Spine thickness in px: a 7-inch is thin, a long album (double LP) thick. */
+/** Spine thickness in px: a 7-inch is thin, a 10-inch slim, a long album (double LP) thick. */
 export function spineWidth(album: SpotifyAlbum): number {
-  if (isSingle(album)) return 12;
+  const size = recordSize(album);
+  if (size === 7) return 12;
+  if (size === 10) return 16;
   if (album.totalTracks >= 18) return 30;
   return 22;
 }

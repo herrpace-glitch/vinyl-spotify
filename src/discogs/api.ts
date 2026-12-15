@@ -1,5 +1,6 @@
 import type { DiscogsTrack } from '../types';
 import { flattenTracklist, hasSides } from './positions';
+import { sizeFromFormats, type RecordSize } from '../record/size';
 
 const BASE = 'https://api.discogs.com';
 export const DISCOGS_TOKEN_KEY = 'vs.discogs.token';
@@ -35,7 +36,7 @@ export function baseAlbumTitle(name: string): string {
   return t.trim() || name;
 }
 
-export interface DiscogsResult { tracks: DiscogsTrack[]; url: string }
+export interface DiscogsResult { tracks: DiscogsTrack[]; url: string; size: RecordSize | null }
 
 /**
  * Finds the vinyl tracklist for artist + album.
@@ -50,7 +51,7 @@ export async function findVinylTracklist(artist: string, album: string, token: s
   if (master) {
     const m = await get(`/masters/${master.id}`, {}, token);
     const tracks = flattenTracklist(m.tracklist);
-    if (hasSides(tracks)) return { tracks, url: m.uri ?? `https://www.discogs.com/master/${master.id}` };
+    if (hasSides(tracks)) return { tracks, url: m.uri ?? `https://www.discogs.com/master/${master.id}`, size: sizeFromFormats(master.format ?? []) };
   }
 
   const releases = await get('/database/search', { ...query, type: 'release', format: 'Vinyl' }, token);
@@ -58,7 +59,10 @@ export async function findVinylTracklist(artist: string, album: string, token: s
   if (release) {
     const r = await get(`/releases/${release.id}`, {}, token);
     const tracks = flattenTracklist(r.tracklist);
-    if (hasSides(tracks)) return { tracks, url: r.uri ?? `https://www.discogs.com/release/${release.id}` };
+    if (hasSides(tracks)) {
+      const formats = (r.formats ?? []).flatMap((f: any) => [f.name, ...(f.descriptions ?? [])]).concat(release.format ?? []);
+      return { tracks, url: r.uri ?? `https://www.discogs.com/release/${release.id}`, size: sizeFromFormats(formats) };
+    }
   }
   return null;
 }
