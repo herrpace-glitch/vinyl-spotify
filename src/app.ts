@@ -378,10 +378,8 @@ let cratePos = 0;
 
 function renderCrateView(message?: string) {
   leaveAlbum();
-  const nowBox = h('div', {});
   const crateBox = h('section', { className: 'crate-section', 'aria-label': 'Crate' });
-  show(header('crate'), message ? h('p', { className: 'error' }, message) : null, nowBox, crateBox);
-  void showNowPlaying(nowBox);
+  show(header('crate'), message ? h('p', { className: 'error' }, message) : null, crateBox);
   fillCrate(crateBox);
 }
 
@@ -644,21 +642,6 @@ function enableSwipe(el: HTMLElement, onSwipe: (dir: 1 | -1) => void) {
   };
   el.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', end);
-}
-
-async function showNowPlaying(box: HTMLElement) {
-  let state;
-  try { state = await spotify.getPlaybackState(); } catch { return; }
-  if (!state?.album || !state.itemUri || loaded || !box.isConnected) return;
-  const album = state.album;
-  const now = nowFrom(state);
-  box.replaceChildren(h('section', { className: 'now-playing' },
-    h('p', { className: 'quiet' }, state.isPlaying ? 'Playing in Spotify' : 'Last played in Spotify'),
-    h('button', { className: 'now-card', onclick: () => openAlbum(album, now) },
-      album.imageUrl ? h('img', { src: album.imageUrl, alt: '' }) : h('div', { className: 'noimg' }),
-      h('span', {}, h('strong', {}, album.name), album.artists.join(', '), h('br'), h('span', { className: 'quiet' }, displayTitle(now.name))),
-    ),
-  ));
 }
 
 // ---------- a record ----------

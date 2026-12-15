@@ -93,15 +93,6 @@ input[type=search], input[type=text], select {
 /* Search page */
 .search-section { margin-top: 1rem; }
 
-/* Now playing */
-.now-playing { margin-bottom: 1.25rem; }
-.now-playing > p { margin: 0 0 .35rem; }
-.now-card {
-  display: grid; grid-template-columns: 4.5rem 1fr; gap: .9rem; align-items: center; width: 100%;
-  padding: .6rem; text-align: left; background: #f4efe6; border: 1px solid var(--line); border-radius: .75rem;
-}
-.now-card img, .now-card .noimg { width: 4.5rem; height: 4.5rem; border-radius: 2px; object-fit: cover; background: var(--line); }
-.now-card strong { display: block; font-weight: 600; }
 .ghost.wide { display: block; width: 100%; margin-top: .6rem; }
 
 /* Record */
