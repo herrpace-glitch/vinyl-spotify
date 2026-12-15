@@ -285,11 +285,13 @@ body.wall-mode .credit, body.wall-mode .update-note { display: none; }
 .layout-dots button[aria-pressed=true]::before { background: var(--dust); }
 body.wide-player { overflow: hidden; }
 body.wide-player main { max-width: none; padding: 0; }
-body.wide-player .credit, body.wide-player .update-note { display: none; }
+body.wide-player .update-note { display: none; }
+body.wide-player .credit { position: fixed; bottom: .4rem; left: 0; right: 0; padding: 0; font-size: .75rem; transition: opacity .6s; z-index: 2; }
+body.wide-player .credit .version { display: none; }
 body.wide-player .top { position: fixed; top: 1.25rem; left: 1.75rem; z-index: 2; margin: 0; transition: opacity .6s; }
 body.wide-player .top h1 { font-size: 1.3rem; }
-body.wide-player .layout-dots { position: fixed; bottom: 1.25rem; left: 0; right: 0; margin: 0; }
-body.wide-player.idle .top, body.wide-player.idle .layout-dots { opacity: 0; }
+body.wide-player .layout-dots { position: fixed; bottom: 1.9rem; left: 0; right: 0; margin: 0; }
+body.wide-player.idle .top, body.wide-player.idle .layout-dots, body.wide-player.idle .credit { opacity: 0; }
 body.wide-player.idle { cursor: none; }
 .player-wall .wall-disc .disc-wrap { width: 100%; margin: 0; }
 .player-wall .wall-left { gap: 0; }
@@ -342,7 +344,6 @@ body.design-letter .label-letter { display: grid; }
 .nav-link { white-space: nowrap; }
 
 .reload-link { background: none; border: 0; padding: 0 0 0 .25rem; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
-.design-switch { opacity: .7; }
 
 /* Shelf: saved records, spine out */
 .shelf-section { margin: .75rem 0 2rem; }
@@ -425,3 +426,12 @@ body.design-letter .label-letter { display: grid; }
 .shelf-settings { margin-top: 1.5rem; }
 .check { display: flex; gap: .6rem; align-items: center; min-height: 2.75rem; cursor: pointer; }
 .check input { width: 1.2rem; height: 1.2rem; accent-color: var(--ink); margin: 0; }
+
+/* The heart in the footer switches the design */
+.credit .heart {
+  background: none; border: 0; padding: .35rem .2rem; margin: -.35rem 0; font: inherit; color: inherit; cursor: pointer;
+  transition: color .2s, transform .2s;
+}
+.credit .heart:hover { color: var(--label); }
+.credit .heart:active { transform: scale(1.25); }
+.credit .heart:focus-visible { outline: 2px solid var(--label); outline-offset: 2px; border-radius: 2px; }

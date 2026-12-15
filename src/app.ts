@@ -141,7 +141,6 @@ function header(current: View = 'record') {
       link('shelf', 'Shelf', () => renderShelf()),
       link('find', 'Search', () => renderFind()),
       link('settings', 'Settings', () => renderSettings()),
-      h('button', { className: 'nav-link design-switch', 'aria-label': 'Switch design', onclick: switchDesign }, 'Design'),
     ),
   );
 }
@@ -162,6 +161,8 @@ function switchDesign() {
   applyDesign();
 }
 applyDesign();
+// The heart in the footer is the design switch.
+document.querySelector('.credit .heart')?.addEventListener('click', switchDesign);
 
 // Coming back to the app while the crate shows: if something plays now, go to the player.
 document.addEventListener('visibilitychange', () => {
