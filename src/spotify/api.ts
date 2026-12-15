@@ -32,6 +32,7 @@ export async function searchAlbums(q: string): Promise<SpotifyAlbum[]> {
     artists: (a.artists ?? []).map((x: any) => x.name),
     imageUrl: a.images?.[0]?.url ?? null,
     totalTracks: a.total_tracks ?? 0,
+    albumType: a.album_type,
     year: String(a.release_date ?? '').slice(0, 4),
   }));
 }
@@ -106,6 +107,7 @@ export async function getPlaybackState(): Promise<PlaybackState | null> {
       artists: (a.artists ?? []).map((x: any) => x.name),
       imageUrl: a.images?.[0]?.url ?? null,
       totalTracks: a.total_tracks ?? 0,
+    albumType: a.album_type,
       year: String(a.release_date ?? '').slice(0, 4),
     } : null,
   };

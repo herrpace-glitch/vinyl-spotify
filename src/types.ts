@@ -4,6 +4,8 @@ export interface SpotifyAlbum {
   artists: string[];
   imageUrl: string | null;
   totalTracks: number;
+  /** Spotify's album_type: 'album', 'single' (also EPs) or 'compilation'. */
+  albumType?: 'album' | 'single' | 'compilation';
   year: string;
 }
 

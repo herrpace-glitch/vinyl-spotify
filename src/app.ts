@@ -10,6 +10,7 @@ import { SidePlayer, type PlayerSnapshot } from './player/sidePlayer';
 import { requestPersistence, logLaunch } from './storage';
 import { LAYOUTS, LAYOUT_NAMES, type Layout, stepLayout, swipeDirection, savedLayout, saveLayout, splitColumns } from './layouts';
 import { baseAlbumTitle } from './discogs/api';
+import { isSingle } from './record/single';
 import type { SpotifyAlbum, SpotifyTrack, DiscogsTrack, VinylRecord, Device } from './types';
 
 // ---------- small DOM helper ----------
@@ -124,18 +125,39 @@ function loginCodeImport() {
 type View = 'crate' | 'find' | 'settings' | 'record';
 
 /** Title and three quiet links. */
+let currentView: View = 'record';
+
 function header(current: View = 'record') {
+  currentView = current;
   const link = (view: View, label: string, go: () => void) =>
     h('button', { className: 'nav-link', 'aria-current': current === view ? 'page' : null, onclick: go }, label);
   return h('div', { className: 'top' },
-    h('h1', {}, APP_NAME),
+    h('h1', {}, h('button', { className: 'title-link', 'aria-label': 'Go to the player', onclick: () => { if (!playingActive) void renderHome(); } }, APP_NAME)),
     h('nav', { className: 'nav', 'aria-label': 'Navigation' },
       link('crate', 'Crate', () => renderCrateView()),
       link('find', 'Another record', () => renderFind()),
       link('settings', 'Settings', () => renderSettings()),
+      // Temporary, until we settle on a design: plain label or the side letter printed on it.
+      h('button', { className: 'nav-link design-switch', 'aria-label': 'Switch design', onclick: switchDesign }, 'Design'),
     ),
   );
 }
+
+// ---------- design: plain label, or the side letter printed on the label as an outline ----------
+const DESIGN_KEY = 'vs.design';
+function applyDesign() {
+  document.body.classList.toggle('design-letter', localStorage.getItem(DESIGN_KEY) === 'letter');
+}
+function switchDesign() {
+  localStorage.setItem(DESIGN_KEY, localStorage.getItem(DESIGN_KEY) === 'letter' ? 'plain' : 'letter');
+  applyDesign();
+}
+applyDesign();
+
+// Coming back to the app while the crate shows: if something plays now, go to the player.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && currentView === 'crate' && !playingActive && isLoggedIn()) void renderHome();
+});
 
 function leaveAlbum() {
   player.stop();
@@ -517,7 +539,7 @@ async function openAlbum(album: SpotifyAlbum, now: NowPlaying | null = null, mod
         const uri = findTrackUri(record.sides[i].tracks, now.uri, now.name, now.durationMs);
         if (uri) return continueOn(i, uri);
       }
-      return renderCrateView(); // can't place the track: better the crate than a wrong side
+      return renderRecord(); // the track is on no side (e.g. a deluxe extra): show the record
     }
     renderRecord();
   } catch (e) {
@@ -650,6 +672,7 @@ let message: HTMLElement;
 let listBox: HTMLElement;
 
 let card: HTMLElement;
+let labelLetter: HTMLElement;
 let backLetter: HTMLElement;
 let backText: HTMLElement;
 let backSub: HTMLElement;
@@ -658,8 +681,9 @@ let backButton: HTMLButtonElement;
 function renderPlaying() {
   if (!loaded) return;
   const { album } = loaded;
-  disc = h('button', { className: 'disc', 'aria-label': 'Pause or play', onclick: onDiscTap },
-    h('div', { className: 'label' }, album.imageUrl ? h('img', { src: album.imageUrl, alt: '' }) : null),
+  disc = h('button', { className: `disc${isSingle(album) ? ' single' : ''}`, 'aria-label': 'Pause or play', onclick: onDiscTap },
+    h('div', { className: 'label' }, album.imageUrl ? h('img', { src: album.imageUrl, alt: '' }) : null,
+      labelLetter = h('span', { className: 'label-letter', 'aria-hidden': 'true' })),
     h('span', { className: 'play-hint', 'aria-hidden': 'true' }, '▶'));
   backLetter = h('div', { className: 'side-letter' });
   backText = h('div', { className: 'now-title' });
@@ -772,6 +796,7 @@ function updatePlaying(s: PlayerSnapshot) {
   const { record } = loaded;
   const side = record.sides[s.sideIndex];
   const next = record.sides[s.sideIndex + 1];
+  labelLetter.textContent = side?.label ?? '';
   disc.classList.toggle('spinning', s.status === 'playing');
   disc.classList.toggle('paused', s.status === 'paused' || s.status === 'error');
   disc.setAttribute('aria-label', s.status === 'playing' ? 'Pause' : 'Play');
