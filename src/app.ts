@@ -139,7 +139,7 @@ function header(current: View = 'record') {
     h('nav', { className: 'nav', 'aria-label': 'Navigation' },
       link('crate', 'Crate', () => renderCrateView()),
       link('shelf', 'Shelf', () => renderShelf()),
-      link('find', 'Another record', () => renderFind()),
+      link('find', 'Search', () => renderFind()),
       link('settings', 'Settings', () => renderSettings()),
       h('button', { className: 'nav-link design-switch', 'aria-label': 'Switch design', onclick: switchDesign }, 'Design'),
     ),
