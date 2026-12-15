@@ -2,7 +2,7 @@ import './style.css';
 import { runSmoketest } from './smoketest';
 import { startApp } from './app';
 import { runWallpaper } from './wallpaper';
-import { versionLabel, newerVersion } from './version';
+import { versionLabel, newerVersion, forceReload } from './version';
 
 const root = document.getElementById('app')!;
 const params = new URLSearchParams(location.search);
@@ -12,7 +12,14 @@ else startApp(root);
 
 // Version in the footer, and a quiet note when a newer version is online.
 const versionEl = document.getElementById('version');
-if (versionEl) versionEl.textContent = versionLabel();
+if (versionEl) {
+  versionEl.textContent = `${versionLabel()} `;
+  const reload = document.createElement('button');
+  reload.className = 'reload-link';
+  reload.textContent = 'Reload';
+  reload.addEventListener('click', forceReload);
+  versionEl.append(reload);
+}
 
 async function checkForUpdate() {
   const next = await newerVersion();
@@ -22,7 +29,7 @@ async function checkForUpdate() {
   note.className = 'update-note';
   note.textContent = 'New version ready. Reload';
   // A fresh address makes sure the phone doesn't serve the old page from its cache.
-  note.addEventListener('click', () => location.replace(`${location.pathname}?v=${next}`));
+  note.addEventListener('click', forceReload);
   document.body.prepend(note);
 }
 void checkForUpdate();

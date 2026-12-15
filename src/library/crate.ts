@@ -87,14 +87,53 @@ export function blindPick<T>(items: T[], current: number, rand: () => number = M
   return i;
 }
 
+/** Random number in [0, 1) from the browser's cryptographic generator (better dice than Math.random). */
+export function strongRandom(): number {
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  return buf[0] / 2 ** 32;
+}
+
+const artistOf = (a: SpotifyAlbum) => (a.artists[0] ?? '').toLowerCase() || `#${a.id}`;
+
 /**
- * The crate: 3 of the last 5 records you played, then 2 random picks from your library.
- * If you haven't played enough yet, random picks fill the gap. Always up to 5, no duplicates.
+ * The crate: 3 of the last 5 records you played, then random picks from your library up to 5.
+ * Random picks choose an artist first, then one of their albums, so every artist has the same chance
+ * however many albums they have. They skip artists you played recently and never repeat an artist.
+ * Only if there aren't enough artists do further albums fill the gap.
  */
-export function crateSelection(library: SpotifyAlbum[], recent: SpotifyAlbum[], rand: () => number = Math.random): SpotifyAlbum[] {
-  const shuffle = <T>(xs: T[]) => xs.map((x) => [rand(), x] as const).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
+export function crateSelection(library: SpotifyAlbum[], recent: SpotifyAlbum[], rand: () => number = strongRandom): SpotifyAlbum[] {
+  const shuffle = <T>(xs: T[]) => {
+    const a = xs.slice();
+    for (let i = a.length - 1; i > 0; i--) { // Fisher–Yates
+      const j = Math.floor(rand() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
   const picked = shuffle(recent.slice(0, 5)).slice(0, 3);
-  const taken = new Set(picked.map((a) => a.id));
-  const randomPool = shuffle(library.filter((a) => !taken.has(a.id)));
-  return [...picked, ...randomPool.slice(0, 5 - picked.length)];
+  const takenIds = new Set([...recent.slice(0, 5), ...picked].map((a) => a.id));
+  const recentArtists = new Set(recent.slice(0, 5).map(artistOf));
+
+  const byArtist = new Map<string, SpotifyAlbum[]>();
+  for (const a of library) {
+    if (takenIds.has(a.id)) continue;
+    const key = artistOf(a);
+    byArtist.set(key, [...(byArtist.get(key) ?? []), a]);
+  }
+  const fresh = shuffle([...byArtist.keys()].filter((k) => !recentArtists.has(k)));
+  const stale = shuffle([...byArtist.keys()].filter((k) => recentArtists.has(k)));
+
+  const result = [...picked];
+  for (const artist of [...fresh, ...stale]) {
+    if (result.length >= 5) break;
+    const albums = byArtist.get(artist)!;
+    result.push(albums[Math.floor(rand() * albums.length)]);
+  }
+  // Not enough artists: fill with any remaining albums.
+  if (result.length < 5) {
+    const used = new Set(result.map((a) => a.id));
+    result.push(...shuffle(library.filter((a) => !used.has(a.id))).slice(0, 5 - result.length));
+  }
+  return result;
 }

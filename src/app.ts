@@ -11,6 +11,7 @@ import { requestPersistence, logLaunch } from './storage';
 import { LAYOUTS, LAYOUT_NAMES, type Layout, stepLayout, swipeDirection, savedLayout, saveLayout, splitColumns } from './layouts';
 import { baseAlbumTitle } from './discogs/api';
 import { isSingle } from './record/single';
+import { forceReload } from './version';
 import type { SpotifyAlbum, SpotifyTrack, DiscogsTrack, VinylRecord, Device } from './types';
 
 // ---------- small DOM helper ----------
@@ -137,7 +138,6 @@ function header(current: View = 'record') {
       link('crate', 'Crate', () => renderCrateView()),
       link('find', 'Another record', () => renderFind()),
       link('settings', 'Settings', () => renderSettings()),
-      // Temporary, until we settle on a design: plain label or the side letter printed on it.
       h('button', { className: 'nav-link design-switch', 'aria-label': 'Switch design', onclick: switchDesign }, 'Design'),
     ),
   );
@@ -188,6 +188,7 @@ async function renderSettings() {
     isStandalone() ? null : loginCodeExport(),
     h('p', { className: 'quiet small tip' }, 'Tip: turn off Autoplay in Spotify’s settings so it stays quiet after a side.'),
     h('div', { className: 'row end-links' },
+      h('button', { className: 'link', onclick: forceReload }, 'Reload app'),
       h('a', { href: '?diagnose', className: 'link' }, 'Diagnostics'),
       h('button', { className: 'link', onclick: () => { logout(); location.href = redirectUri(); } }, 'Sign out'),
     ),

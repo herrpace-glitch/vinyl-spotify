@@ -25,3 +25,8 @@ export async function newerVersion(current = APP_VERSION): Promise<string | null
     return null;
   }
 }
+
+/** Loads the newest version, past any cache: a fresh address the browser hasn't stored yet. */
+export function forceReload(): void {
+  location.replace(`${location.pathname}?v=${Date.now().toString(36)}`);
+}

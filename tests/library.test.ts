@@ -113,3 +113,42 @@ describe('crateSelection', () => {
     expect(crateSelection([al('a')], [])).toHaveLength(1);
   });
 });
+
+describe('crateSelection: random picks are as random as possible', () => {
+  const by = (id: string, artist: string): SpotifyAlbum => ({ id, name: id, artists: [artist], imageUrl: null, totalTracks: 10, year: '' });
+  // 20 Libertines records, 5 other artists with one record each
+  const lib = [
+    ...Array.from({ length: 20 }, (_, i) => by(`lib${i}`, 'The Libertines')),
+    by('x1', 'Joni Mitchell'), by('x2', 'Miles Davis'), by('x3', 'Kate Bush'), by('x4', 'Radiohead'), by('x5', 'Fleetwood Mac'),
+  ];
+
+  it('every artist has the same chance, however many albums they have', () => {
+    let libertines = 0;
+    const runs = 3000;
+    for (let i = 0; i < runs; i++) {
+      libertines += crateSelection(lib, []).filter((a) => a.artists[0] === 'The Libertines').length;
+    }
+    // 5 slots, 6 artists, each artist at most once → expected 5/6 ≈ 0.83 Libertines per crate (album-uniform would be 4)
+    expect(libertines / runs).toBeGreaterThan(0.6);
+    expect(libertines / runs).toBeLessThan(1.05);
+  });
+
+  it('random picks are all different artists', () => {
+    for (let i = 0; i < 200; i++) {
+      const artists = crateSelection(lib, []).map((a) => a.artists[0]);
+      expect(new Set(artists).size).toBe(artists.length);
+    }
+  });
+
+  it('random picks avoid the artists you played recently', () => {
+    const recent = [by('lib0', 'The Libertines')];
+    for (let i = 0; i < 200; i++) {
+      const random = crateSelection(lib, recent).slice(1);
+      expect(random.some((a) => a.artists[0] === 'The Libertines')).toBe(false);
+    }
+  });
+
+  it('a library with just one artist still fills the crate', () => {
+    expect(crateSelection(lib.slice(0, 20), [])).toHaveLength(5);
+  });
+});
