@@ -399,10 +399,6 @@ body.design-letter .label-letter { display: grid; }
 .spine.size-10 { height: calc((100% - 1.5rem) * .83); }
 .spine.size-7 { height: calc((100% - 1.5rem) * .58); }
 
-/* Shelf view switch */
-.shelf-view { display: flex; justify-content: flex-end; gap: 1rem; margin-bottom: -.5rem; }
-.shelf-view .link { font-size: .9rem; color: #8c7f6e; text-decoration: none; }
-.shelf-view .link[aria-pressed=true] { color: var(--ink); text-decoration: underline; text-underline-offset: .25em; }
 
 /* Stacked shelf: the sleeves lie across, scroll down, letters on the right */
 .shelf.stack {
@@ -424,3 +420,8 @@ body.design-letter .label-letter { display: grid; }
   flex-direction: column; flex-wrap: nowrap; margin: 0;
 }
 .shelf-letters.stack button { min-height: min(1.4rem, 3.2vh); min-width: 1.8rem; font-size: .85rem; }
+
+/* Settings: shelf */
+.shelf-settings { margin-top: 1.5rem; }
+.check { display: flex; gap: .6rem; align-items: center; min-height: 2.75rem; cursor: pointer; }
+.check input { width: 1.2rem; height: 1.2rem; accent-color: var(--ink); margin: 0; }

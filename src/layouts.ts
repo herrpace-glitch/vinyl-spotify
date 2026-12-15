@@ -28,6 +28,24 @@ export function saveLayout(layout: Layout): void {
   localStorage.setItem(KEY, layout);
 }
 
+const DEFAULT_KEY = 'vs.layout.default';
+
+/** The view the player opens with: a fixed one, or 'last' = the one you swiped to last. */
+export function defaultLayout(): Layout | 'last' {
+  const v = localStorage.getItem(DEFAULT_KEY);
+  return (LAYOUTS as readonly string[]).includes(v ?? '') ? (v as Layout) : 'last';
+}
+
+export function setDefaultLayout(choice: Layout | 'last'): void {
+  if (choice === 'last') localStorage.removeItem(DEFAULT_KEY);
+  else localStorage.setItem(DEFAULT_KEY, choice);
+}
+
+export function startLayout(): Layout {
+  const d = defaultLayout();
+  return d === 'last' ? savedLayout() : d;
+}
+
 /** For the centered layout: first half of the sides on the left, the rest on the right (A | B, or A B | C D). */
 export function splitColumns(sideCount: number): [number[], number[]] {
   const leftCount = Math.ceil(sideCount / 2);

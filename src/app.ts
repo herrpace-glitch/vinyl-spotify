@@ -8,7 +8,7 @@ import { loadSavedAlbums, cachedAlbums, crateSelection } from './library/crate';
 import { getStack, pushStack } from './library/stack';
 import { SidePlayer, type PlayerSnapshot } from './player/sidePlayer';
 import { requestPersistence, logLaunch } from './storage';
-import { LAYOUTS, LAYOUT_NAMES, type Layout, stepLayout, swipeDirection, savedLayout, saveLayout, splitColumns } from './layouts';
+import { LAYOUTS, LAYOUT_NAMES, type Layout, stepLayout, swipeDirection, saveLayout, splitColumns, defaultLayout, setDefaultLayout, startLayout } from './layouts';
 import { baseAlbumTitle } from './discogs/api';
 import { recordSize, rememberSize, type RecordSize } from './record/size';
 import { shelfSections, spineWidth, averageColor, inkFor, fallbackColor } from './library/shelf';
@@ -152,6 +152,12 @@ function applyDesign() {
   document.body.classList.toggle('design-letter', localStorage.getItem(DESIGN_KEY) === 'letter');
 }
 function switchDesign() {
+  if (currentView === 'shelf' && redrawShelf) {
+    localStorage.setItem(SHELF_VIEW_KEY, shelfView() === 'stack' ? 'row' : 'stack');
+    shelfScrollY = 0;
+    redrawShelf();
+    return;
+  }
   localStorage.setItem(DESIGN_KEY, localStorage.getItem(DESIGN_KEY) === 'letter' ? 'plain' : 'letter');
   applyDesign();
 }
@@ -186,6 +192,8 @@ async function renderSettings() {
   leaveAlbum();
   const speakerBox = h('section', { className: 'speaker' }, h('h2', {}, 'Speaker'), h('p', { className: 'quiet' }, 'Looking for speakers…'));
   show(header('settings'), speakerBox,
+    playerSettings(),
+    shelfSettings(),
     discogsRow(),
     spotifyAppSetup(false),
     isStandalone() ? null : loginCodeExport(),
@@ -198,6 +206,34 @@ async function renderSettings() {
   );
   await refreshDevices();
   if (speakerBox.isConnected) speakerBox.replaceChildren(...nodes([h('h2', {}, 'Speaker'), ...speakerPicker()]));
+}
+
+/** Player: the view it opens with. */
+function playerSettings() {
+  const choice = defaultLayout();
+  const select = h('select', { id: 'player-view', 'aria-label': 'Player view', onchange: (e: Event) => {
+    setDefaultLayout((e.target as HTMLSelectElement).value as Layout | 'last');
+  } },
+    h('option', { value: 'last', selected: choice === 'last' }, 'The one you used last'),
+    ...LAYOUTS.map((l) => h('option', { value: l, selected: choice === l }, LAYOUT_NAMES[l])));
+  return h('section', { className: 'shelf-settings' },
+    h('h2', {}, 'Player'),
+    h('label', { className: 'quiet small', for: 'player-view' }, 'Opens with'),
+    select,
+    h('p', { className: 'quiet small' }, 'Swipe or use the arrow keys in the player to page through the views.'),
+  );
+}
+
+/** Shelf: mouse wheel on or off (off = move along with the keyboard). */
+function shelfSettings() {
+  const box = h('input', { type: 'checkbox', checked: mouseScroll(), onchange: (e: Event) => {
+    localStorage.setItem(MOUSE_KEY, (e.target as HTMLInputElement).checked ? 'on' : 'off');
+  } });
+  return h('section', { className: 'shelf-settings' },
+    h('h2', {}, 'Shelf'),
+    h('label', { className: 'check' }, box, 'Scroll the shelf with the mouse or trackpad'),
+    h('p', { className: 'quiet small' }, 'Off: move along with the arrow keys, a letter key jumps there. Touch screens always scroll.'),
+  );
 }
 
 /** Choose a speaker and move playback there with “Play here”. */
@@ -463,6 +499,9 @@ let shelfPicked: string | null = null;
 let shelfScrollY = 0;
 type ShelfView = 'row' | 'stack';
 const SHELF_VIEW_KEY = 'vs.shelf.view';
+const MOUSE_KEY = 'vs.shelf.mouse';
+const mouseScroll = () => localStorage.getItem(MOUSE_KEY) === 'on';
+let redrawShelf: (() => void) | null = null;
 const shelfView = (): ShelfView => (localStorage.getItem(SHELF_VIEW_KEY) === 'stack' ? 'stack' : 'row');
 
 function colors(): Record<string, string> {
@@ -616,18 +655,61 @@ function drawShelf(box: HTMLElement, library: SpotifyAlbum[]) {
     shelf.addEventListener('scroll', () => { shelfScroll = shelf.scrollLeft; later(); }, { passive: true });
   }
 
-  const viewSwitch = h('div', { className: 'shelf-view', role: 'group', 'aria-label': 'Shelf view' },
-    ...(['row', 'stack'] as const).map((v) => h('button', {
-      className: 'link', 'aria-pressed': String(shelfView() === v),
-      onclick: () => {
-        if (shelfView() === v) return;
-        localStorage.setItem(SHELF_VIEW_KEY, v);
-        shelfScrollY = 0;
-        drawShelf(box, library);
-      },
-    }, v === 'row' ? 'Side by side' : 'Stacked')));
+  // No mouse wheel by default: you move along the shelf with the keyboard (setting in Settings).
+  const order = [...spines.values()];
+  if (!mouseScroll()) {
+    const block = (e: WheelEvent) => {
+      if (!shelf.isConnected) return window.removeEventListener('wheel', block);
+      if (stack || shelf.contains(e.target as Node)) e.preventDefault();
+    };
+    window.addEventListener('wheel', block, { passive: false });
+  }
+  const onKey = (e: KeyboardEvent) => {
+    if (!shelf.isConnected) return document.removeEventListener('keydown', onKey);
+    if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.cover-large')) return;
+    if ((e.target as HTMLElement).closest?.('input, select, textarea')) return;
+    const active = document.activeElement as HTMLElement | null;
+    let i = active?.classList.contains('spine') ? order.indexOf(active) : -1;
+    if (i < 0) i = shelfPicked ? order.findIndex((el) => el.dataset.id === shelfPicked) : nearestSpine();
+    const go = (j: number) => {
+      j = Math.max(0, Math.min(order.length - 1, j));
+      const el = order[j];
+      el.focus({ preventScroll: true });
+      if (shelfPicked && shelfPicked !== el.dataset.id) pick(el.dataset.id!);
+      const behavior = reducedMotion() ? 'auto' : 'smooth';
+      if (stack) el.scrollIntoView({ block: 'center', behavior });
+      else shelf.scrollTo({ left: el.offsetLeft - shelf.offsetLeft - shelf.clientWidth / 2 + el.offsetWidth / 2, behavior });
+    };
+    const k = e.key;
+    if (k === 'ArrowRight' || k === 'ArrowDown') go(i + 1);
+    else if (k === 'ArrowLeft' || k === 'ArrowUp') go(i - 1);
+    else if (k === 'Home') go(0);
+    else if (k === 'End') go(order.length - 1);
+    else if (k === 'Escape' && shelfPicked) pick(null);
+    else if (k === 'Enter' || k === ' ') {
+      const id = order[i]?.dataset.id;
+      if (!id) return;
+      if (k === 'Enter' && shelfPicked === id) { void openAlbum(byId.get(id)!, null, 'play'); }
+      else { pick(shelfPicked === id ? null : id); order[i].focus({ preventScroll: true }); }
+    } else if (/^[a-z#]$/i.test(k)) {
+      const want = k.toUpperCase();
+      const sec = sections.find((x) => x.letter >= want && (want !== '#' || x.letter === '#')) ?? sections[sections.length - 1];
+      go(order.findIndex((el) => el.dataset.id === sec.albums[0].id));
+    } else return;
+    e.preventDefault();
+  };
+  // The spine nearest to where you are on the shelf.
+  const nearestSpine = () => {
+    const idx = order.findIndex((el) => {
+      const rect = el.getBoundingClientRect();
+      return stack ? rect.bottom > 0 : rect.right > shelf.getBoundingClientRect().left;
+    });
+    return Math.max(0, idx);
+  };
+  document.addEventListener('keydown', onKey);
+  redrawShelf = () => drawShelf(box, library);
 
-  box.replaceChildren(...nodes([viewSwitch, shelf, letters, stack ? null : detail]));
+  box.replaceChildren(...nodes([shelf, letters, stack ? null : detail]));
   if (stack) window.scrollTo(0, shelfScrollY); else shelf.scrollLeft = shelfScroll;
   mark();
   pick(shelfPicked && byId.has(shelfPicked) ? shelfPicked : null);
@@ -635,7 +717,10 @@ function drawShelf(box: HTMLElement, library: SpotifyAlbum[]) {
 
 function drawDetail(box: HTMLElement, album: SpotifyAlbum | null) {
   if (!album) {
-    box.replaceChildren(h('p', { className: 'quiet' }, 'Scroll along the shelf. Tap a spine to pull the record out (tap again to put it back), or a letter below to jump there.'));
+    const keys = window.matchMedia?.('(pointer: fine)').matches;
+    box.replaceChildren(h('p', { className: 'quiet' }, keys
+      ? 'Arrow keys move along the shelf, a letter key jumps there. Enter pulls a record out, Enter again puts it on, Escape puts it back.'
+      : 'Scroll along the shelf. Tap a spine to pull the record out (tap again to put it back), or a letter to jump there.'));
     return;
   }
   const cover = h('button', { className: 'shelf-cover', 'aria-label': `Show the cover of ${album.name} larger`, onclick: () => showCoverLarge(album) },
@@ -708,6 +793,7 @@ function enableSwipe(el: HTMLElement, onSwipe: (dir: 1 | -1) => void) {
  * 'continue': keep listening on the side of the playing track (otherwise the crate).
  */
 async function openAlbum(album: SpotifyAlbum, now: NowPlaying | null = null, mode: 'show' | 'play' | 'continue' = 'show') {
+  layout = startLayout();
   show(header(), h('p', { className: 'quiet' }, `Getting “${album.name}” ready…`));
   try {
     const tracks = await spotify.getAlbumTracks(album.id);
@@ -905,7 +991,7 @@ function renderPlaying() {
 }
 
 // ---------- player layouts: page through them by swiping or with the arrow keys ----------
-let layout: Layout = savedLayout();
+let layout: Layout = startLayout();
 let leftBox: HTMLElement;
 let rightBox: HTMLElement;
 let playingActive = false;

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { LAYOUTS, stepLayout, swipeDirection, savedLayout, saveLayout } from '../src/layouts';
+import { LAYOUTS, stepLayout, swipeDirection, savedLayout, saveLayout, defaultLayout, setDefaultLayout, startLayout } from '../src/layouts';
 
 describe('player layouts', () => {
   beforeEach(() => localStorage.clear());
@@ -24,5 +24,16 @@ describe('player layouts', () => {
     expect(savedLayout()).toBe('center');
     localStorage.setItem('vs.layout', 'nonsense');
     expect(savedLayout()).toBe('classic');
+  });
+
+  it('default view: a fixed layout wins over the last used one', () => {
+    localStorage.clear();
+    expect(defaultLayout()).toBe('last');
+    saveLayout('side');
+    expect(startLayout()).toBe('side');
+    setDefaultLayout('center');
+    expect(startLayout()).toBe('center');
+    setDefaultLayout('last');
+    expect(startLayout()).toBe('side');
   });
 });
