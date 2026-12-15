@@ -352,11 +352,6 @@ body.design-letter .label-letter { display: grid; }
   border-bottom: 2px solid #b9ab94; scroll-padding-left: .5rem;
 }
 .shelf::-webkit-scrollbar { display: none; }
-.shelf-divider {
-  flex: 0 0 14px; height: calc(100% - .75rem); margin: 0 4px; border-radius: 2px 2px 0 0;
-  background: #ddd2bf; display: flex; justify-content: center;
-}
-.shelf-divider span { margin-top: 4px; font: 800 .9rem/1 'Big Shoulders Display', sans-serif; color: var(--dust); }
 .spine {
   flex: 0 0 auto; height: calc(100% - 1.5rem); padding: .6rem 0; border: 0; border-radius: 2px 2px 0 0;
   writing-mode: vertical-rl; display: flex; gap: .6rem; align-items: center; overflow: hidden; white-space: nowrap;
@@ -368,12 +363,14 @@ body.design-letter .label-letter { display: grid; }
 .spine-artist { font-weight: 600; }
 .spine-title { opacity: .8; }
 .spine.out { transform: translateY(-2rem); box-shadow: 0 10px 18px #3a2a1a47; }
+.spine.first:not(:first-child) { margin-left: 10px; }
 .spine:focus-visible { outline: 2px solid var(--label); outline-offset: 2px; }
 .shelf-letters { display: flex; flex-wrap: wrap; justify-content: center; margin-top: .5rem; }
 .shelf-letters button {
   min-width: 1.6rem; min-height: 2rem; padding: 0; border: 0; background: none;
-  font: 800 .95rem/1 'Big Shoulders Display', sans-serif; color: var(--dust);
+  font: 800 .95rem/1 'Big Shoulders Display', sans-serif; color: #a89a86; transition: color .2s;
 }
+.shelf-letters button[aria-current=true] { color: var(--ink); }
 .shelf-detail { margin-top: 1rem; }
 .shelf-pick { display: grid; grid-template-columns: 7.5rem 1fr; gap: 1rem; align-items: center; }
 .shelf-pick h2 { font-size: 1.7rem; line-height: 1.05; }

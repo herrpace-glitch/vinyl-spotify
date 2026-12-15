@@ -546,8 +546,7 @@ function drawShelf(box: HTMLElement, library: SpotifyAlbum[]) {
 
   const shelf = h('div', { className: 'shelf' },
     ...sections.flatMap((sec) => [
-      h('div', { className: 'shelf-divider', id: `shelf-${sec.letter}`, 'aria-hidden': 'true' }, h('span', {}, sec.letter)),
-      ...sec.albums.map((album) => {
+      ...sec.albums.map((album, i) => {
         const spine = h('button', {
           className: 'spine', 'data-id': album.id, 'aria-pressed': 'false',
           'aria-label': `${album.artists.join(', ')}, ${album.name}`,
@@ -555,31 +554,52 @@ function drawShelf(box: HTMLElement, library: SpotifyAlbum[]) {
         }, h('span', { className: 'spine-artist' }, album.artists[0] ?? ''), h('span', { className: 'spine-title' }, album.name));
         spine.style.width = `${spineWidth(album)}px`;
         spine.classList.add(`size-${recordSize(album)}`);
+        if (i === 0) { spine.classList.add('first'); spine.id = `shelf-${sec.letter}`; spine.dataset.letter = sec.letter; }
         paintSpine(spine, known[album.id] ?? fallbackColor(album.id));
         if (!known[album.id]) observer?.observe(spine);
         spines.set(album.id, spine);
         return spine;
       }),
     ]));
-  shelf.addEventListener('scroll', () => { shelfScroll = shelf.scrollLeft; }, { passive: true });
-
   const letters = h('nav', { className: 'shelf-letters', 'aria-label': 'Jump to letter' },
     ...sections.map((sec) => h('button', {
-      'aria-label': `Jump to ${sec.letter}`,
+      'aria-label': `Jump to ${sec.letter}`, 'data-letter': sec.letter,
       onclick: () => {
         const el = document.getElementById(`shelf-${sec.letter}`);
         if (el) shelf.scrollTo({ left: el.offsetLeft - shelf.offsetLeft - 8, behavior: reducedMotion() ? 'auto' : 'smooth' });
       },
     }, sec.letter)));
 
+  // The letter bar goes along: the letter of the records at the left edge is marked.
+  const firsts = [...shelf.querySelectorAll<HTMLElement>('.spine.first')];
+  let marked = '';
+  const mark = () => {
+    const x = shelf.scrollLeft + 8;
+    let cur = firsts[0]?.dataset.letter ?? '';
+    for (const el of firsts) if (el.offsetLeft - shelf.offsetLeft <= x) cur = el.dataset.letter!;
+    if (shelf.scrollLeft + shelf.clientWidth >= shelf.scrollWidth - 2) cur = firsts[firsts.length - 1]?.dataset.letter ?? cur;
+    if (cur === marked) return;
+    marked = cur;
+    for (const b of letters.querySelectorAll<HTMLElement>('button')) {
+      b.setAttribute('aria-current', String(b.dataset.letter === cur));
+    }
+  };
+  let raf = 0;
+  shelf.addEventListener('scroll', () => {
+    shelfScroll = shelf.scrollLeft;
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(mark);
+  }, { passive: true });
+
   box.replaceChildren(shelf, letters, detail);
   shelf.scrollLeft = shelfScroll;
+  mark();
   pick(shelfPicked && byId.has(shelfPicked) ? shelfPicked : null);
 }
 
 function drawDetail(box: HTMLElement, album: SpotifyAlbum | null) {
   if (!album) {
-    box.replaceChildren(h('p', { className: 'quiet' }, 'Scroll along the shelf. Tap a spine to pull the record out (tap again to put it back), or a letter to jump there.'));
+    box.replaceChildren(h('p', { className: 'quiet' }, 'Scroll along the shelf. Tap a spine to pull the record out (tap again to put it back), or a letter below to jump there.'));
     return;
   }
   const cover = h('button', { className: 'shelf-cover', 'aria-label': `Show the cover of ${album.name} larger`, onclick: () => showCoverLarge(album) },
