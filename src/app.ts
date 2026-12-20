@@ -873,7 +873,8 @@ async function refreshDevices() {
   const usable = devices.filter((d) => !d.isRestricted);
   if (!usable.some((d) => d.id === deviceId)) {
     const preferred = localStorage.getItem(DEVICE_KEY);
-    deviceId = (usable.find((d) => d.id === preferred) ?? usable.find((d) => d.isActive) ?? usable[0])?.id ?? '';
+    // Where Spotify plays right now comes first; the saved speaker only when nothing is active.
+    deviceId = (usable.find((d) => d.isActive) ?? usable.find((d) => d.id === preferred) ?? usable[0])?.id ?? '';
   }
 }
 

@@ -88,8 +88,9 @@ export function continueAt(duration: number, rand: () => number = Math.random): 
 
 function context(): AudioContext {
   if (!ctx) {
-    // iPhone: count as media playback, so the mute switch doesn't silence it.
-    try { (navigator as any).audioSession && ((navigator as any).audioSession.type = 'playback'); } catch { /* older Safari */ }
+    // iPhone: mix with other audio instead of taking it over. 'playback' would pause Spotify on this
+    // phone, iOS then puts Spotify to sleep and the phone drops out of the speaker list.
+    try { (navigator as any).audioSession && ((navigator as any).audioSession.type = 'ambient'); } catch { /* older Safari */ }
     const AC = window.AudioContext ?? (window as any).webkitAudioContext;
     ctx = new AC();
   }
