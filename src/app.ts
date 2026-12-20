@@ -11,7 +11,7 @@ import { requestPersistence, logLaunch } from './storage';
 import { LAYOUTS, LAYOUT_NAMES, type Layout, stepLayout, swipeDirection, saveLayout, splitColumns, defaultLayout, setDefaultLayout, startLayout } from './layouts';
 import { baseAlbumTitle } from './discogs/api';
 import { recordSize, rememberSize, type RecordSize } from './record/size';
-import { withNeedleDrop, crackleOn, setCrackle } from './player/crackle';
+import { withNeedleDrop, crackleOn, setCrackle, crackleSample, unlockAudioOnFirstTap } from './player/crackle';
 import { shelfSections, spineWidth, averageColor, inkFor, fallbackColor } from './library/shelf';
 import { forceReload } from './version';
 import type { SpotifyAlbum, SpotifyTrack, DiscogsTrack, VinylRecord, Device } from './types';
@@ -162,6 +162,7 @@ function switchDesign() {
   applyDesign();
 }
 applyDesign();
+unlockAudioOnFirstTap();
 // The heart in the footer is the design switch.
 document.querySelector('.credit .heart')?.addEventListener('click', switchDesign);
 
@@ -223,6 +224,7 @@ function playerSettings() {
     h('label', { className: 'check' },
       h('input', { type: 'checkbox', checked: crackleOn(), onchange: (e: Event) => setCrackle((e.target as HTMLInputElement).checked) }),
       'Needle crackle when a side starts'),
+    h('button', { className: 'link', onclick: () => crackleSample() }, 'Play a sample'),
     h('p', { className: 'quiet small' }, 'Plays on this device, not on your speaker. Sounds best when the app runs on the device that plays the music.'),
     h('label', { className: 'quiet small', for: 'player-view' }, 'Opens with'),
     select,

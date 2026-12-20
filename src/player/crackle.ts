@@ -51,41 +51,80 @@ export function crackleSamples(seconds: number, rate: number, rand: () => number
 }
 
 let ctx: AudioContext | null = null;
+/** Overall level of the crackle on top of the generated samples. */
+const LEVEL = 1.8;
+
+function context(): AudioContext {
+  if (!ctx) {
+    // iPhone: count as media playback, so the mute switch doesn't silence it.
+    try { (navigator as any).audioSession && ((navigator as any).audioSession.type = 'playback'); } catch { /* older Safari */ }
+    const AC = window.AudioContext ?? (window as any).webkitAudioContext;
+    ctx = new AC();
+  }
+  return ctx!;
+}
 
 /**
- * Plays the crackle (if switched on), waits the lead-in, then runs `start` (the Spotify play command)
+ * Browsers only allow sound right after a tap. The record starts later (after loading the tracks),
+ * so the sound gets unlocked at the first tap or key press anywhere in the app.
+ */
+export function unlockAudioOnFirstTap(): void {
+  const unlock = () => {
+    if (!crackleOn()) return;
+    try {
+      const c = context();
+      void c.resume();
+      const src = c.createBufferSource();
+      src.buffer = c.createBuffer(1, 1, c.sampleRate); // a moment of silence wakes the speaker
+      src.connect(c.destination);
+      src.start();
+    } catch { /* no sound here */ }
+  };
+  for (const ev of ['pointerdown', 'touchend', 'keydown'] as const) document.addEventListener(ev, unlock, { capture: true, passive: true });
+}
+
+/** Plays the crackle once, a few seconds, for the test button in Settings. */
+export function crackleSample(): void {
+  try { start()?.(2600, 900); } catch { /* no sound here */ }
+}
+
+/** Starts the crackle; returns a function that fades it out. */
+function start(): ((afterMs?: number, fadeMs?: number) => void) | null {
+  const c = context();
+  if (c.state !== 'running') void c.resume();
+  const buf = c.createBuffer(1, Math.floor(LENGTH_S * c.sampleRate), c.sampleRate);
+  buf.getChannelData(0).set(crackleSamples(LENGTH_S, c.sampleRate));
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+  const gain = c.createGain();
+  gain.gain.setValueAtTime(0.0001, c.currentTime);
+  gain.gain.exponentialRampToValueAtTime(LEVEL, c.currentTime + 0.05);
+  src.connect(gain).connect(c.destination);
+  src.start();
+  return (afterMs = 0, fadeMs = 300) => {
+    const at = c.currentTime + afterMs / 1000;
+    gain.gain.setValueAtTime(LEVEL, at);
+    gain.gain.linearRampToValueAtTime(0, at + fadeMs / 1000);
+    src.stop(at + fadeMs / 1000 + 0.05);
+  };
+}
+
+/**
+ * Plays the crackle (if switched on), waits the lead-in, then runs `play` (the Spotify play command)
  * and fades the crackle out under the first notes. Must be called from a tap (browsers need that for sound).
  */
-export async function withNeedleDrop(start: () => Promise<void>): Promise<void> {
-  if (!crackleOn()) return start();
+export async function withNeedleDrop(play: () => Promise<void>): Promise<void> {
+  if (!crackleOn()) return play();
   let stop: (afterMs?: number, fadeMs?: number) => void = () => {};
   try {
-    const AC = window.AudioContext ?? (window as any).webkitAudioContext;
-    ctx ??= new AC();
-    void ctx!.resume();
-    const c = ctx!;
-    const buf = c.createBuffer(1, Math.floor(LENGTH_S * c.sampleRate), c.sampleRate);
-    buf.getChannelData(0).set(crackleSamples(LENGTH_S, c.sampleRate));
-    const src = c.createBufferSource();
-    src.buffer = buf;
-    src.loop = true;
-    const gain = c.createGain();
-    gain.gain.setValueAtTime(0.0001, c.currentTime);
-    gain.gain.exponentialRampToValueAtTime(1, c.currentTime + 0.05);
-    src.connect(gain).connect(c.destination);
-    src.start();
-    stop = (afterMs = 0, fadeMs = 300) => {
-      const at = c.currentTime + afterMs / 1000;
-      gain.gain.setValueAtTime(1, at);
-      gain.gain.linearRampToValueAtTime(0, at + fadeMs / 1000);
-      src.stop(at + fadeMs / 1000 + 0.05);
-    };
+    stop = start() ?? stop;
   } catch {
-    return start(); // no sound here: just play
+    return play(); // no sound here: just play
   }
   await new Promise((r) => setTimeout(r, LEAD_IN_MS));
   try {
-    await start();
+    await play();
     stop(FADE_DELAY_MS, FADE_MS);
   } catch (e) {
     stop(0, 200);
