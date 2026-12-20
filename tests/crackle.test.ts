@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { crackleSamples, crackleOn, setCrackle, seeded } from '../src/player/crackle';
+import { crackleSamples, crackleOn, setCrackle, seeded, continueAt } from '../src/player/crackle';
 
 describe('crackleSamples', () => {
   const rate = 8000;
@@ -37,5 +37,13 @@ describe('setting', () => {
     expect(crackleOn()).toBe(false);
     setCrackle(true);
     expect(crackleOn()).toBe(true);
+  });
+});
+
+describe('continueAt', () => {
+  it('goes on after the needle drop and leaves room before the end', () => {
+    expect(continueAt(30, () => 0)).toBeGreaterThan(0.5);
+    expect(continueAt(30, () => 0.999)).toBeLessThanOrEqual(22);
+    expect(continueAt(30, seeded(3))).not.toBe(continueAt(30, seeded(4)));
   });
 });

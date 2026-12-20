@@ -11,7 +11,7 @@ import { requestPersistence, logLaunch } from './storage';
 import { LAYOUTS, LAYOUT_NAMES, type Layout, stepLayout, swipeDirection, saveLayout, splitColumns, defaultLayout, setDefaultLayout, startLayout } from './layouts';
 import { baseAlbumTitle } from './discogs/api';
 import { recordSize, rememberSize, type RecordSize } from './record/size';
-import { withNeedleDrop, crackleOn, setCrackle, crackleSample, unlockAudioOnFirstTap } from './player/crackle';
+import { withNeedleDrop, crackleOn, setCrackle, crackleSample, unlockAudioOnFirstTap, loadRecording } from './player/crackle';
 import { shelfSections, spineWidth, averageColor, inkFor, fallbackColor } from './library/shelf';
 import { forceReload } from './version';
 import type { SpotifyAlbum, SpotifyTrack, DiscogsTrack, VinylRecord, Device } from './types';
@@ -225,10 +225,16 @@ function playerSettings() {
   return h('section', { className: 'shelf-settings' },
     h('h2', {}, 'Player'),
     h('label', { className: 'check' },
-      h('input', { type: 'checkbox', checked: crackleOn(), onchange: (e: Event) => setCrackle((e.target as HTMLInputElement).checked) }),
+      h('input', { type: 'checkbox', checked: crackleOn(), onchange: (e: Event) => {
+        const on = (e.target as HTMLInputElement).checked;
+        setCrackle(on);
+        if (on) void loadRecording();
+      } }),
       'Needle crackle when a side starts'),
-    h('button', { className: 'link', onclick: () => crackleSample() }, 'Play a sample'),
-    h('p', { className: 'quiet small' }, 'Plays on this device, not on your speaker. Sounds best when the app runs on the device that plays the music.'),
+    h('button', { className: 'link', onclick: () => { void loadRecording(); crackleSample(); } }, 'Play a sample'),
+    h('p', { className: 'quiet small' }, 'Plays on this device, not on your speaker. Sounds best when the app runs on the device that plays the music. ',
+      'Recording: ', h('a', { href: 'https://freesound.org/s/140295/', target: '_blank', rel: 'noopener' }, 'vinyl_record_needle_static_01'),
+      ' by joedeshon, ', h('a', { href: 'https://creativecommons.org/licenses/by/4.0/', target: '_blank', rel: 'noopener' }, 'CC BY 4.0'), ', shortened.'),
     h('label', { className: 'quiet small', for: 'player-view' }, 'Opens with'),
     select,
     h('p', { className: 'quiet small' }, 'Swipe or use the arrow keys in the player to page through the views.'),

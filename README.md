@@ -50,3 +50,7 @@ The page uses relative paths, so it works under any repo name.
 
 Diagnostics page (sign-in, speakers, test track): add `?diagnose` to the address.
 Device check for old tablets: `check.html`.
+
+## Credits
+
+Needle crackle: [“vinyl_record_needle_static_01”](https://freesound.org/s/140295/) by joedeshon, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Shortened to the needle drop and 30 seconds of crackle (`public/needle.mp3`).

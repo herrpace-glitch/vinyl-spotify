@@ -1,5 +1,7 @@
-// Needle crackle when a side starts: made up on the spot (hiss + random pops + the thud of the needle),
-// played on this device while Spotify gets going, then faded out under the first notes.
+// Needle crackle when a side starts, played on this device while Spotify gets going,
+// then faded out under the first notes.
+// The sound is a real record: “vinyl_record_needle_static_01” by joedeshon, freesound.org/s/140295,
+// CC BY 4.0 (cut to the needle drop + 30 s). If it can't load, a made-up crackle stands in.
 
 const KEY = 'vs.crackle';
 /** How long the needle runs in the lead-in groove before Spotify gets the play command. */
@@ -51,8 +53,38 @@ export function crackleSamples(seconds: number, rate: number, rand: () => number
 }
 
 let ctx: AudioContext | null = null;
-/** Overall level of the crackle on top of the generated samples. */
-const LEVEL = 1.8;
+/** Overall level (the recording is quiet; the made-up one is set to match). */
+const LEVEL = 1.6;
+/** The needle drop at the start of the recording; after it, the crackle goes on from a random spot. */
+const DROP_S = 0.5;
+const SEAM_S = 0.08;
+const RECORDING = 'needle.mp3';
+
+let recording: AudioBuffer | null = null;
+let loading: Promise<void> | null = null;
+
+/** Fetches and decodes the recording once (in the background). */
+export function loadRecording(): Promise<void> {
+  loading ??= (async () => {
+    try {
+      const res = await fetch(new URL(RECORDING, document.baseURI).href);
+      if (!res.ok) throw new Error(String(res.status));
+      const data = await res.arrayBuffer();
+      const c = context();
+      recording = await new Promise<AudioBuffer>((ok, fail) => c.decodeAudioData(data, ok, fail));
+    } catch {
+      loading = null; // try again next time; the made-up crackle plays meanwhile
+    }
+  })();
+  return loading;
+}
+
+/** Where the crackle goes on after the needle drop: a different spot each time. */
+export function continueAt(duration: number, rand: () => number = Math.random): number {
+  const from = DROP_S + 1;
+  const to = Math.max(from, duration - 8);
+  return from + rand() * (to - from);
+}
 
 function context(): AudioContext {
   if (!ctx) {
@@ -69,10 +101,12 @@ function context(): AudioContext {
  * so the sound gets unlocked at the first tap or key press anywhere in the app.
  */
 export function unlockAudioOnFirstTap(): void {
+  if (crackleOn()) void loadRecording();
   const unlock = () => {
     if (!crackleOn()) return;
     try {
       const c = context();
+      void loadRecording();
       void c.resume();
       const src = c.createBufferSource();
       src.buffer = c.createBuffer(1, 1, c.sampleRate); // a moment of silence wakes the speaker
@@ -92,21 +126,40 @@ export function crackleSample(): void {
 function start(): ((afterMs?: number, fadeMs?: number) => void) | null {
   const c = context();
   if (c.state !== 'running') void c.resume();
-  const buf = c.createBuffer(1, Math.floor(LENGTH_S * c.sampleRate), c.sampleRate);
-  buf.getChannelData(0).set(crackleSamples(LENGTH_S, c.sampleRate));
-  const src = c.createBufferSource();
-  src.buffer = buf;
-  src.loop = true;
-  const gain = c.createGain();
-  gain.gain.setValueAtTime(0.0001, c.currentTime);
-  gain.gain.exponentialRampToValueAtTime(LEVEL, c.currentTime + 0.05);
-  src.connect(gain).connect(c.destination);
-  src.start();
+  const now = c.currentTime;
+  const out = c.createGain();
+  out.gain.setValueAtTime(LEVEL, now);
+  out.connect(c.destination);
+  const sources: AudioBufferSourceNode[] = [];
+  const play = (buf: AudioBuffer, at: number, offset: number, loop: boolean, fadeIn: number, until?: number) => {
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    src.loop = loop;
+    if (loop && buf === recording) { src.loopStart = DROP_S + 1; src.loopEnd = buf.duration - 0.2; }
+    const g = c.createGain();
+    g.gain.setValueAtTime(fadeIn ? 0 : 1, at);
+    if (fadeIn) g.gain.linearRampToValueAtTime(1, at + fadeIn);
+    if (until !== undefined) { g.gain.setValueAtTime(1, until - SEAM_S); g.gain.linearRampToValueAtTime(0, until); }
+    src.connect(g).connect(out);
+    src.start(at, offset);
+    if (until !== undefined) src.stop(until + 0.02);
+    sources.push(src);
+  };
+  if (recording) {
+    // The real needle drop, then a seamless move to a random spot in the crackle.
+    play(recording, now, 0, false, 0, now + DROP_S);
+    play(recording, now + DROP_S - SEAM_S, continueAt(recording.duration), true, SEAM_S);
+  } else {
+    void loadRecording();
+    const buf = c.createBuffer(1, Math.floor(LENGTH_S * c.sampleRate), c.sampleRate);
+    buf.getChannelData(0).set(crackleSamples(LENGTH_S, c.sampleRate));
+    play(buf, now, 0, true, 0.05);
+  }
   return (afterMs = 0, fadeMs = 300) => {
     const at = c.currentTime + afterMs / 1000;
-    gain.gain.setValueAtTime(LEVEL, at);
-    gain.gain.linearRampToValueAtTime(0, at + fadeMs / 1000);
-    src.stop(at + fadeMs / 1000 + 0.05);
+    out.gain.setValueAtTime(LEVEL, at);
+    out.gain.linearRampToValueAtTime(0, at + fadeMs / 1000);
+    for (const src of sources) { try { src.stop(at + fadeMs / 1000 + 0.05); } catch { /* already stopped */ } }
   };
 }
 
