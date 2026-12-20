@@ -11,6 +11,7 @@ import { requestPersistence, logLaunch } from './storage';
 import { LAYOUTS, LAYOUT_NAMES, type Layout, stepLayout, swipeDirection, saveLayout, splitColumns, defaultLayout, setDefaultLayout, startLayout } from './layouts';
 import { baseAlbumTitle } from './discogs/api';
 import { recordSize, rememberSize, type RecordSize } from './record/size';
+import { withNeedleDrop, crackleOn, setCrackle } from './player/crackle';
 import { shelfSections, spineWidth, averageColor, inkFor, fallbackColor } from './library/shelf';
 import { forceReload } from './version';
 import type { SpotifyAlbum, SpotifyTrack, DiscogsTrack, VinylRecord, Device } from './types';
@@ -219,6 +220,10 @@ function playerSettings() {
     ...LAYOUTS.map((l) => h('option', { value: l, selected: choice === l }, LAYOUT_NAMES[l])));
   return h('section', { className: 'shelf-settings' },
     h('h2', {}, 'Player'),
+    h('label', { className: 'check' },
+      h('input', { type: 'checkbox', checked: crackleOn(), onchange: (e: Event) => setCrackle((e.target as HTMLInputElement).checked) }),
+      'Needle crackle when a side starts'),
+    h('p', { className: 'quiet small' }, 'Plays on this device, not on your speaker. Sounds best when the app runs on the device that plays the music.'),
     h('label', { className: 'quiet small', for: 'player-view' }, 'Opens with'),
     select,
     h('p', { className: 'quiet small' }, 'Swipe or use the arrow keys in the player to page through the views.'),
@@ -951,7 +956,7 @@ async function putOn(sideIndex: number) {
   unsubscribe?.();
   renderPlaying();
   unsubscribe = player.onChange(updatePlaying);
-  await player.playSide(sideIndex);
+  await withNeedleDrop(() => player.playSide(sideIndex));
 }
 
 // ---------- playing ----------
@@ -1128,7 +1133,7 @@ async function pickSide(i: number) {
   const s = player.snapshot;
   if (i === s.sideIndex && s.status === 'playing') return;
   flipAnimation();
-  await player.playSide(i);
+  await withNeedleDrop(() => player.playSide(i));
 }
 
 function flipAnimation() {
@@ -1150,9 +1155,10 @@ async function onDiscTap() {
 async function onAction() {
   const s = player.snapshot;
   if (s.status === 'recordEnded') return renderCrateView();
-  if (s.status === 'error') return player.playSide(s.sideIndex);
+  if (s.status === 'error') return withNeedleDrop(() => player.playSide(s.sideIndex));
   if (s.status === 'sideEnded' || (s.status === 'playing' && s.nearEnd)) {
     flipAnimation();
-    await player.flip();
+    const another = !!loaded && s.sideIndex + 1 < loaded.record.sides.length;
+    await (another ? withNeedleDrop(() => player.flip()) : player.flip());
   }
 }
