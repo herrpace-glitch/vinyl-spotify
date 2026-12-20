@@ -168,7 +168,10 @@ document.querySelector('.credit .heart')?.addEventListener('click', switchDesign
 
 // Coming back to the app while the crate shows: if something plays now, go to the player.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && currentView === 'crate' && !playingActive && isLoggedIn()) void renderHome();
+  if (document.visibilityState !== 'visible' || !isLoggedIn()) return;
+  if (currentView === 'crate' && !playingActive) void renderHome();
+  // Back from the Spotify app: this phone may now be in the speaker list.
+  else if (currentView === 'settings') void renderSettings();
 });
 
 function leaveAlbum() {
@@ -247,10 +250,17 @@ function shelfSettings() {
 /** Choose a speaker and move playback there with “Play here”. */
 function speakerPicker(): Child[] {
   const refresh = h('button', { className: 'link', onclick: () => renderSettings() }, 'Refresh');
+  // A phone only shows up while the Spotify app is open on it (iOS puts it to sleep in the background).
+  const thisPhone = window.matchMedia?.('(pointer: coarse)').matches
+    ? h('p', { className: 'quiet small' }, 'This phone isn’t listed? ',
+      h('a', { href: 'spotify:' }, 'Open Spotify'),
+      ' on it, then come back here. The list updates by itself.')
+    : null;
   if (devices.length === 0) {
     return [
       h('p', { className: deviceError ? 'error' : '' }, deviceError
         ?? 'No Spotify speaker found. Speakers on standby often don’t show up: play something on it in the Spotify app, pause, then refresh.'),
+      thisPhone,
       refresh,
     ];
   }
@@ -280,6 +290,7 @@ function speakerPicker(): Child[] {
     devices.some((d) => d.isRestricted)
       ? h('p', { className: 'quiet small' }, 'Spotify doesn’t allow remote control for some speakers. Start the music there in Spotify, then use “Continue”.')
       : null,
+    thisPhone,
     refresh,
   ];
 }
